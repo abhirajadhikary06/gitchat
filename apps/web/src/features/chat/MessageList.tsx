@@ -662,11 +662,21 @@ function LocationBubble({ content, isMine }: { content: string; isMine: boolean 
             className="h-full w-full object-cover"
             crossOrigin="anonymous"
           />
-          {/* Pin marker centred over the tile */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 shadow-md text-sm">
-              📍
-            </div>
+          {/* Blue OpenStreetMap-style pin marker centred over the tile */}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <svg
+              viewBox="0 0 24 32"
+              className="-mt-4 h-8 w-6 drop-shadow-md"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 1C5.925 1 1 5.925 1 12c0 7.5 11 19 11 19s11-11.5 11-19c0-6.075-4.925-11-11-11z"
+                fill="#2B82CB"
+                stroke="#FFFFFF"
+                strokeWidth="2"
+              />
+              <circle cx="12" cy="12" r="4" fill="#FFFFFF" />
+            </svg>
           </div>
         </div>
         {/* Footer label */}

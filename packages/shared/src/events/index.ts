@@ -17,6 +17,9 @@ export const ClientEvents = {
   REACTION_REMOVE: 'reaction.remove',
   PRESENCE_UPDATE: 'presence.update',
   CALL_SIGNAL: 'call.signal',
+  CALL_ACCEPT: 'call.accept',
+  CALL_REJECT: 'call.reject',
+  CALL_END: 'call.end',
   LOCATION_UPDATE: 'location.update',
 } as const;
 

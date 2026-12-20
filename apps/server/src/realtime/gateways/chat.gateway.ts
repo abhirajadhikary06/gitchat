@@ -318,10 +318,90 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         timestamp: new Date().toISOString(),
       });
     }
+    return { ok: true };
   }
 
   /** Helper for other services to emit into a conversation room */
   emitToConversation(conversationId: string, event: string, payload: unknown) {
     this.server.to(`conversation:${conversationId}`).emit(event, payload);
+  }
+
+  // ─── Call lifecycle socket handlers ──────────────────────────────────────
+
+  @SubscribeMessage(ClientEvents.CALL_ACCEPT)
+  async onCallAccept(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { callId: string; conversationId: string },
+  ) {
+    const userId = this.socketUsers.get(client.id);
+    if (!userId) return { error: 'Unauthorized' };
+
+    // Notify everyone in the conversation that the call was accepted
+    this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.CALL_ACCEPTED, {
+      v: '1',
+      type: ServerEvents.CALL_ACCEPTED,
+      payload: { callId: body.callId, conversationId: body.conversationId, acceptedBy: userId },
+      timestamp: new Date().toISOString(),
+    });
+    return { ok: true };
+  }
+
+  @SubscribeMessage(ClientEvents.CALL_REJECT)
+  async onCallReject(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { callId: string; conversationId: string },
+  ) {
+    const userId = this.socketUsers.get(client.id);
+    if (!userId) return { error: 'Unauthorized' };
+
+    this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.CALL_REJECTED, {
+      v: '1',
+      type: ServerEvents.CALL_REJECTED,
+      payload: { callId: body.callId, conversationId: body.conversationId, rejectedBy: userId },
+      timestamp: new Date().toISOString(),
+    });
+    return { ok: true };
+  }
+
+  @SubscribeMessage(ClientEvents.CALL_END)
+  async onCallEnd(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { callId: string; conversationId: string; durationSeconds: number; callType: 'voice' | 'video' },
+  ) {
+    const userId = this.socketUsers.get(client.id);
+    if (!userId) return { error: 'Unauthorized' };
+
+    // Format duration e.g. "1m 23s"
+    const d = Math.round(body.durationSeconds || 0);
+    const mins = Math.floor(d / 60);
+    const secs = d % 60;
+    const durationLabel = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+    const icon = body.callType === 'video' ? '📹' : '📞';
+    const content = `${icon} ${body.callType === 'video' ? 'Video' : 'Voice'} call · ${durationLabel}`;
+
+    // Persist a system message so both sides see it in the chat log
+    try {
+      const message = await this.messagesService.create(userId, {
+        conversationId: body.conversationId,
+        content,
+        type: 'system',
+        idempotencyKey: `call-end-${body.callId}`,
+      });
+
+      this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.MESSAGE_CREATED, {
+        v: '1',
+        type: ServerEvents.MESSAGE_CREATED,
+        payload: message,
+        timestamp: new Date().toISOString(),
+      });
+    } catch { /* ignore duplicate idempotency */ }
+
+    this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.CALL_ENDED, {
+      v: '1',
+      type: ServerEvents.CALL_ENDED,
+      payload: { callId: body.callId, conversationId: body.conversationId, endedBy: userId, durationSeconds: body.durationSeconds },
+      timestamp: new Date().toISOString(),
+    });
+    return { ok: true };
   }
 }
