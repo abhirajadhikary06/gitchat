@@ -4,7 +4,7 @@ import { Phone, Video, MoreVertical, PhoneOff } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
-import { getSocket, ClientEvents } from '@/services/socket';
+import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
 
 interface Props {
   conversation: any;
@@ -20,7 +20,25 @@ export function ConversationHeader({ conversation }: Props) {
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
+    const socket = getSocket();
+
+    const onCallEnded = (event: any) => {
+      const p = event?.payload ?? event;
+      // If the call being ended matches our active call, tear down regardless
+      // of which side triggered it — both sides must clean up
+      setActiveCall((current) => {
+        if (!current) return null;
+        if (p?.callId && p.callId !== current.id) return current; // different call
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        return null;
+      });
+    };
+
+    socket.on(ServerEvents.CALL_ENDED, onCallEnded);
+
     return () => {
+      socket.off(ServerEvents.CALL_ENDED, onCallEnded);
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);

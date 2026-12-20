@@ -83,14 +83,11 @@ function AuthenticatedApp() {
     };
 
     const onCallEnded = (event: any) => {
-      const p = event?.payload ?? event;
-      if (p?.endedBy !== user?.id) {
-        // Other side ended — tear down our side too
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-        setActiveCall(null);
-        setIncomingCall(null);
-      }
+      // Either side ended — tear down this side unconditionally
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      setActiveCall(null);
+      setIncomingCall(null);
     };
 
     // Attach immediately and re-attach after reconnect
