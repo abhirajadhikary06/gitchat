@@ -32,7 +32,7 @@ export function DiscoveryPanel() {
 
   const startChat = async (userId: string) => {
     try {
-      const conv = await api.createDirect(userId);
+      const conv = (await api.createDirect(userId)) as { id: string };
       setActiveConversation(conv.id);
     } catch (err) {
       console.error(err);

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { Send, Smile, Paperclip, MapPin, Image } from 'lucide-react';
+import { Send, Paperclip, MapPin } from 'lucide-react';
 import { getSocket, ClientEvents } from '@/services/socket';
 import { api } from '@/services/api';
 
