@@ -229,4 +229,18 @@ export class ConversationsService {
     });
     return { success: true };
   }
+
+  /**
+   * Removes the user from the conversation (sets leftAt).
+   * For direct conversations this hides it from their list permanently.
+   * The other participant's history is unaffected.
+   */
+  async leaveConversation(conversationId: string, userId: string) {
+    await this.assertMembership(conversationId, userId);
+    await this.prisma.conversationMember.updateMany({
+      where: { conversationId, userId, leftAt: null },
+      data: { leftAt: new Date() },
+    });
+    return { success: true };
+  }
 }

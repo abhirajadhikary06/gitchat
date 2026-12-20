@@ -109,6 +109,8 @@ export class MessagesService {
       where: {
         conversationId,
         deletedAt: null,
+        // Exclude messages the requesting user has hidden ("delete for me")
+        hides: { none: { userId } },
         ...(opts.cursor ? { createdAt: { lt: new Date(opts.cursor) } } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -138,15 +140,36 @@ export class MessagesService {
     });
   }
 
-  async softDelete(messageId: string, userId: string) {
+  async deleteForMe(messageId: string, userId: string) {
+    // Any conversation member can hide a message from their own view.
     const message = await this.prisma.message.findUnique({ where: { id: messageId } });
     if (!message || message.deletedAt) throw new NotFoundException('Message not found');
-    if (message.senderId !== userId) throw new ForbiddenException('Can only delete your own messages');
+    // Verify the user is a member of the conversation
+    await this.conversationsService.assertMembership(message.conversationId, userId);
 
-    return this.prisma.message.update({
-      where: { id: messageId },
-      data: { deletedAt: new Date(), content: null },
+    // Upsert a hide record — permanent, survives reload
+    await (this.prisma as any).messageHide.upsert({
+      where: { messageId_userId: { messageId, userId } },
+      create: { messageId, userId },
+      update: {},
     });
+    return { success: true };
+  }
+
+  async deleteForEveryone(messageId: string, userId: string) {
+    // Only the sender can delete for everyone
+    const message = await this.prisma.message.findUnique({ where: { id: messageId } });
+    if (!message || message.deletedAt) throw new NotFoundException('Message not found');
+    if (message.senderId !== userId) throw new ForbiddenException('Can only delete your own messages for everyone');
+
+    // Hard-delete the row entirely — no remnants
+    await this.prisma.message.delete({ where: { id: messageId } });
+    return { success: true, conversationId: message.conversationId };
+  }
+
+  /** @deprecated kept for gateway backward-compat — routes straight to deleteForEveryone */
+  async softDelete(messageId: string, userId: string) {
+    return this.deleteForEveryone(messageId, userId);
   }
 
   async addReaction(messageId: string, userId: string, emoji: string) {

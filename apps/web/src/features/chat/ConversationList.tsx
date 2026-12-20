@@ -1,4 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
@@ -6,6 +8,8 @@ import { useChatStore } from '@/stores/chatStore';
 export function ConversationList() {
   const user = useAuthStore((s) => s.user);
   const { activeConversationId, setActiveConversation } = useChatStore();
+  const queryClient = useQueryClient();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data: conversations = [], isLoading } = useQuery({
     queryKey: ['conversations'],
@@ -13,6 +17,20 @@ export function ConversationList() {
     enabled: !!user,
     refetchInterval: 30_000,
   });
+
+  const handleDeleteConversation = async (e: React.MouseEvent, convId: string) => {
+    e.stopPropagation();
+    if (!confirm('Leave this conversation? It will be removed from your list.')) return;
+    try {
+      await api.deleteConversation(convId);
+      queryClient.setQueryData(['conversations'], (old: any[]) =>
+        (old || []).filter((c: any) => c.id !== convId),
+      );
+      if (activeConversationId === convId) setActiveConversation(null);
+    } catch {
+      // ignore
+    }
+  };
 
   if (isLoading) {
     return (
@@ -49,7 +67,7 @@ export function ConversationList() {
           <button
             key={conv.id}
             onClick={() => setActiveConversation(conv.id)}
-            className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left transition dark:border-slate-800 ${
+            className={`group flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left transition dark:border-slate-800 ${
               isActive
                 ? 'bg-brand-50 dark:bg-brand-950/40'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -69,6 +87,14 @@ export function ConversationList() {
               </div>
               <p className="truncate text-xs text-slate-400">{preview}</p>
             </div>
+            <button
+              type="button"
+              onClick={(e) => handleDeleteConversation(e, conv.id)}
+              className="ml-1 shrink-0 rounded p-1 text-slate-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+              title="Leave conversation"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
           </button>
         );
       })}

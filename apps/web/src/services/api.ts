@@ -67,7 +67,10 @@ export const api = {
     }),
   editMessage: (id: string, content: string) =>
     request(`/messages/${id}`, { method: 'PATCH', body: JSON.stringify({ content }) }),
-  deleteMessage: (id: string) => request(`/messages/${id}`, { method: 'DELETE' }),
+  deleteMessage: (id: string, scope: 'me' | 'everyone' = 'me') =>
+    request(`/messages/${id}?scope=${scope}`, { method: 'DELETE' }),
+  deleteConversation: (id: string) =>
+    request(`/conversations/${id}`, { method: 'DELETE' }),
   addReaction: (id: string, emoji: string) =>
     request(`/messages/${id}/reactions`, { method: 'POST', body: JSON.stringify({ emoji }) }),
   removeReaction: (id: string, emoji: string) =>

@@ -156,6 +156,40 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  @SubscribeMessage(ClientEvents.MESSAGE_DELETE)
+  async onMessageDelete(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { conversationId: string; messageId: string; scope?: 'me' | 'everyone' },
+  ) {
+    const userId = this.socketUsers.get(client.id);
+    if (!userId) return { error: 'Unauthorized' };
+
+    try {
+      if (body.scope === 'everyone') {
+        await this.messagesService.deleteForEveryone(body.messageId, userId);
+        // Broadcast to all members so they remove the message from their UI
+        this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.MESSAGE_DELETED, {
+          v: '1',
+          type: ServerEvents.MESSAGE_DELETED,
+          payload: { messageId: body.messageId, conversationId: body.conversationId, scope: 'everyone' },
+          timestamp: new Date().toISOString(),
+        });
+      } else {
+        await this.messagesService.deleteForMe(body.messageId, userId);
+        // Only tell the requesting socket — it's a private hide
+        client.emit(ServerEvents.MESSAGE_DELETED, {
+          v: '1',
+          type: ServerEvents.MESSAGE_DELETED,
+          payload: { messageId: body.messageId, conversationId: body.conversationId, scope: 'me' },
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return { ok: true };
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  }
+
   @SubscribeMessage(ClientEvents.TYPING_START)
   async onTypingStart(
     @ConnectedSocket() client: Socket,

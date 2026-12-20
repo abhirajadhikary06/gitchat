@@ -66,8 +66,15 @@ export class MessagesController {
   }
 
   @Delete('messages/:id')
-  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.messagesService.softDelete(id, user.id);
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Query('scope') scope?: string,
+  ) {
+    if (scope === 'everyone') {
+      return this.messagesService.deleteForEveryone(id, user.id);
+    }
+    return this.messagesService.deleteForMe(id, user.id);
   }
 
   @Post('messages/:id/reactions')

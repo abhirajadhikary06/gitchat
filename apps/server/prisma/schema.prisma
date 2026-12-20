@@ -37,6 +37,7 @@ model User {
   reportsInitiated  UserReport[] @relation("Reporter")
   reportsReceived   UserReport[] @relation("Reported")
   settings          UserSettings?
+  messageHides      MessageHide[]
   callParticipants  CallParticipant[]
 
   @@index([displayName])
@@ -143,10 +144,26 @@ model Message {
   reactions    MessageReaction[]
   receipts     MessageReceipt[]
 
+  hides         MessageHide[]
+
   @@unique([conversationId, idempotencyKey])
   @@index([conversationId, createdAt])
   @@index([senderId])
   @@map("messages")
+}
+
+model MessageHide {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId])
+  @@map("message_hides")
 }
 
 model Attachment {

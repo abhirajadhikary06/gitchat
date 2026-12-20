@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, FileText, CheckCheck, Trash2, Forward, GitPullRequest, CircleDot, GitBranch } from 'lucide-react';
 import { api } from '@/services/api';
-import { getSocket, ClientEvents } from '@/services/socket';
+import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
 
 interface Message {
   id: string;
@@ -62,22 +62,49 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
     setForwardMsg(null);
   };
 
-  const handleDeleteForMe = (messageId: string) => {
-    if (conversationId) {
-      queryClient.setQueryData(['messages', conversationId], (old: any) => {
-        if (!old) return old;
-        return { ...old, items: (old.items || []).filter((m: any) => m.id !== messageId) };
-      });
-    }
-    setMenuMsgId(null);
+  /** Remove a message from the local React Query cache */
+  const removeFromCache = (messageId: string) => {
+    if (!conversationId) return;
+    queryClient.setQueryData(['messages', conversationId], (old: any) => {
+      if (!old) return old;
+      return { ...old, items: (old.items || []).filter((m: any) => m.id !== messageId) };
+    });
   };
 
-  const handleDeleteForEveryone = (messageId: string) => {
-    if (conversationId) {
-      getSocket().emit(ClientEvents.MESSAGE_DELETE, { conversationId, messageId });
-    }
+  const handleDeleteForMe = async (messageId: string) => {
     setMenuMsgId(null);
+    try {
+      await api.deleteMessage(messageId, 'me');
+      removeFromCache(messageId);
+    } catch {
+      // silently ignore — message will reappear on next fetch which is correct
+    }
   };
+
+  const handleDeleteForEveryone = async (messageId: string) => {
+    setMenuMsgId(null);
+    try {
+      await api.deleteMessage(messageId, 'everyone');
+      // Remove from local cache immediately; the socket event handles other clients
+      removeFromCache(messageId);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Listen for MESSAGE_DELETED socket events (triggered by other clients or our own "everyone" deletes)
+  useEffect(() => {
+    const socket = getSocket();
+    const handler = (event: any) => {
+      const { messageId, conversationId: convId } = event?.payload ?? {};
+      if (convId === conversationId && messageId) {
+        removeFromCache(messageId);
+      }
+    };
+    socket.on(ServerEvents.MESSAGE_DELETED, handler);
+    return () => { socket.off(ServerEvents.MESSAGE_DELETED, handler); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
   const grouped = useMemo(() => {
     const groups: { date: string; messages: Message[] }[] = [];
     let currentDate = '';
@@ -117,10 +144,10 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
               return (
                 <div
                   key={msg.id}
-                  className={`group relative flex items-center gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
+                  className={`group relative flex items-start gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
                   {!msg.pending && (
-                    <div className="relative flex items-center gap-0.5">
+                    <div className="relative flex shrink-0 items-center gap-0.5 self-center">
                       <button
                         type="button"
                         onClick={() => setForwardMsg(msg)}
@@ -129,34 +156,43 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                       >
                         <Forward className="h-3.5 w-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
-                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
-                        title="Delete message"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                      {menuMsgId === msg.id && (
-                        <div className="absolute right-0 top-6 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteForMe(msg.id)}
-                            className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                          >
-                            Delete for me
-                          </button>
-                          {isMine && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteForEveryone(msg.id)}
-                              className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                            >
-                              Delete for everyone
-                            </button>
-                          )}
-                        </div>
-                      )}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
+                          className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+                          title="Message options"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        {menuMsgId === msg.id && (
+                          <>
+                            {/* backdrop to close on outside click */}
+                            <div
+                              className="fixed inset-0 z-10"
+                              onClick={() => setMenuMsgId(null)}
+                            />
+                            <div className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteForMe(msg.id)}
+                                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                Delete for me
+                              </button>
+                              {isMine && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteForEveryone(msg.id)}
+                                  className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                >
+                                  Delete for everyone
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                   <div

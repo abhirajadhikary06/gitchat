@@ -64,4 +64,9 @@ export class ConversationsController {
   markRead(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.conversationsService.markRead(id, user.id);
   }
+
+  @Delete(':id')
+  leaveConversation(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.conversationsService.leaveConversation(id, user.id);
+  }
 }
