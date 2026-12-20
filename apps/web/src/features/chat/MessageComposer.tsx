@@ -1,7 +1,13 @@
 import { useState, useRef, useCallback } from 'react';
-import { Send, MapPin, Mic, Image, Film, Music, Paperclip } from 'lucide-react';
+import { Send, MapPin, Mic, Image, Film, Music, Paperclip, Smile } from 'lucide-react';
 import { getSocket, ClientEvents } from '@/services/socket';
 import { api } from '@/services/api';
+
+const QUICK_EMOJIS = [
+  '😀', '😂', '🤣', '😍', '😎', '🤔', '😅', '🙌',
+  '👍', '👎', '❤️', '🔥', '🚀', '✅', '🎉', '💯',
+  '👀', '🙏', '💡', '⚡', '🐛', '🔧', '📦', '⭐',
+];
 
 interface Props {
   conversationId: string;
@@ -12,6 +18,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
   const typingTimeout = useRef<ReturnType<typeof setTimeout>>();
   const fileRef = useRef<HTMLInputElement>(null);
   const audioFileRef = useRef<HTMLInputElement>(null);
@@ -217,6 +224,34 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         >
           <Mic className="h-4.5 w-4.5" />
         </button>
+        {/* Emoji picker */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowEmoji((v) => !v)}
+            className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C]"
+            title="Insert emoji"
+          >
+            <Smile className="h-4.5 w-4.5" />
+          </button>
+          {showEmoji && (
+            <div className="absolute bottom-11 left-0 z-30 grid w-64 grid-cols-8 gap-1 rounded-2xl border border-white/10 bg-[#141417] p-2 shadow-2xl">
+              {QUICK_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => {
+                    setText((t) => t + emoji);
+                    setShowEmoji(false);
+                  }}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-base hover:bg-white/10"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {/* Location */}
         <button
           type="button"

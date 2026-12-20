@@ -16,6 +16,8 @@ import {
   Tag,
   MessageSquare,
   Smile,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
@@ -543,11 +545,19 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                           {msg.sender.displayName}
                         </p>
                       )}
+                      {msg.replyTo && (
+                        <div className="mb-1.5 rounded-lg border-l-2 border-[#F97316] bg-black/30 px-2.5 py-1 text-[11px] text-zinc-400">
+                          <span className="font-semibold text-[#FB923C]">
+                            {msg.replyTo.sender?.displayName || 'Reply'}
+                          </span>
+                          <p className="truncate">{msg.replyTo.content || 'Attachment'}</p>
+                        </div>
+                      )}
                       {msg.type === 'location' && msg.content ? (
                         <LocationBubble content={msg.content} isMine={isMine} />
                       ) : (
                         <>
-                          <p className="whitespace-pre-wrap break-words text-sm">{msg.content}</p>
+                          {msg.content && <CodeBlockText content={msg.content} />}
                           {msg.content && <GitHubLinkCard content={msg.content} isMine={isMine} />}
                         </>
                       )}
@@ -768,6 +778,68 @@ function AttachmentPreview({ attachment, isMine }: { attachment: any; isMine: bo
       <FileText className="h-4 w-4 shrink-0" />
       <span className="truncate">{attachment.fileName}</span>
     </a>
+  );
+}
+
+function CodeBlockText({ content }: { content: string }) {
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const parts = content.split(/(```[\s\S]*?```)/g);
+
+  if (parts.length === 1) {
+    return <p className="whitespace-pre-wrap break-words text-sm">{content}</p>;
+  }
+
+  return (
+    <div className="space-y-2 text-sm">
+      {parts.map((part, idx) => {
+        if (part.startsWith('```') && part.endsWith('```')) {
+          const inner = part.slice(3, -3);
+          const firstNl = inner.indexOf('\n');
+          const lang = firstNl > -1 ? inner.slice(0, firstNl).trim() : '';
+          const code = firstNl > -1 ? inner.slice(firstNl + 1) : inner;
+          return (
+            <div
+              key={idx}
+              className="overflow-hidden rounded-xl border border-white/10 bg-[#09090b] font-mono text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[10px] text-zinc-400">
+                <span className="uppercase tracking-wider">{lang || 'code'}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(code);
+                    setCopiedIdx(idx);
+                    setTimeout(() => setCopiedIdx(null), 1500);
+                  }}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-zinc-300 hover:bg-white/10"
+                >
+                  {copiedIdx === idx ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+              <pre className="overflow-x-auto p-3 text-zinc-200">
+                <code>{code}</code>
+              </pre>
+            </div>
+          );
+        }
+        if (!part.trim()) return null;
+        return (
+          <p key={idx} className="whitespace-pre-wrap break-words">
+            {part}
+          </p>
+        );
+      })}
+    </div>
   );
 }
 

@@ -74,12 +74,28 @@ export function Sidebar() {
         {tab === 'conversations' && <ConversationList />}
         {tab === 'discover' && <DiscoveryPanel />}
         {tab === 'notifications' && (
-          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#141417]">
-              <Bell className="h-5 w-5 text-zinc-500" />
+          <div className="space-y-2 p-3">
+            <div className="flex items-center justify-between px-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                Alerts
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if ('Notification' in window) Notification.requestPermission();
+                }}
+                className="text-[10px] font-semibold text-[#FB923C] hover:underline"
+              >
+                Enable browser alerts
+              </button>
             </div>
-            <p className="text-sm font-medium text-zinc-300">All caught up</p>
-            <p className="mt-1 text-xs text-zinc-500">Notifications will appear here</p>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-5 text-center">
+              <Bell className="mx-auto mb-2 h-5 w-5 text-zinc-500" />
+              <p className="text-sm font-medium text-zinc-300">All caught up</p>
+              <p className="mt-1 text-xs text-zinc-500">
+                New messages, calls, and group invites appear here
+              </p>
+            </div>
           </div>
         )}
         {tab === 'settings' && (
@@ -112,18 +128,48 @@ export function Sidebar() {
               </div>
             </div>
             {user && (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-3.5">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                  Account
-                </p>
-                <p className="text-sm font-semibold text-white">{user.displayName}</p>
-                {user.email && <p className="mt-0.5 text-xs text-zinc-400">{user.email}</p>}
-                {user.identities?.[0] && (
-                  <p className="mt-1.5 inline-flex items-center rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 font-mono text-[10px] text-[#FB923C]">
-                    @{user.identities[0].username}
+              <>
+                <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-3.5">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                    Account
                   </p>
-                )}
-              </div>
+                  <p className="text-sm font-semibold text-white">{user.displayName}</p>
+                  {user.email && <p className="mt-0.5 text-xs text-zinc-400">{user.email}</p>}
+                  {user.identities?.[0] && (
+                    <p className="mt-1.5 inline-flex items-center rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 font-mono text-[10px] text-[#FB923C]">
+                      @{user.identities[0].username}
+                    </p>
+                  )}
+                </div>
+
+                {/* Linked GitHub / GitLab Accounts (#12) */}
+                <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-3.5 space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                    Linked Accounts
+                  </p>
+                  {(['github', 'gitlab'] as const).map((provider) => {
+                    const linked = user.identities?.find((i: any) => i.provider === provider);
+                    return (
+                      <div
+                        key={provider}
+                        className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/40 px-3 py-2 text-xs"
+                      >
+                        <span className="capitalize font-medium text-zinc-200">{provider}</span>
+                        {linked ? (
+                          <span className="font-mono text-emerald-400">@{linked.username}</span>
+                        ) : (
+                          <a
+                            href={`${import.meta.env.VITE_API_URL || ''}/api/v1/auth/${provider}`}
+                            className="font-semibold text-[#FB923C] hover:underline"
+                          >
+                            Link
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         )}

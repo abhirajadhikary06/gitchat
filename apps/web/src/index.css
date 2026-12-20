@@ -40,4 +40,9 @@
   .btn-ghost {
     @apply btn bg-transparent text-zinc-400 hover:bg-white/[0.06] hover:text-white;
   }
+  .bg-gitchat-doodle {
+    background-color: #050507;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23ea580c' stroke-opacity='0.14' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ctext x='18' y='34' fill='%23ea580c' fill-opacity='0.13' stroke='none' font-family='monospace' font-size='18'%3E%7B%7D%3C/text%3E%3Cpath d='M92 22 l-8 8 8 8 M108 22 l8 8 -8 8'/%3E%3Ccircle cx='168' cy='28' r='5'/%3E%3Ccircle cx='188' cy='46' r='5'/%3E%3Cpath d='M168 33 v18 c0 6 15 0 20 -2'/%3E%3Crect x='26' y='74' width='26' height='18' rx='5'/%3E%3Cpath d='M32 92 l-4 6 8 -6'/%3E%3Ctext x='86' y='96' fill='%23ea580c' fill-opacity='0.13' stroke='none' font-family='monospace' font-size='16'%3E%3E_%3C/text%3E%3Ccircle cx='160' cy='90' r='9'/%3E%3Ccircle cx='160' cy='90' r='2' fill='%23ea580c' fill-opacity='0.16'/%3E%3Cpath d='M36 138 h18 M45 129 v18' transform='rotate(45 45 138)'/%3E%3Cpath d='M96 134 c0-6 10-10 16-6 s6 14-2 18 l-14 4 2-8'/%3E%3Ctext x='146' y='152' fill='%23ea580c' fill-opacity='0.12' stroke='none' font-family='monospace' font-size='18'%3E%23pr%3C/text%3E%3Ccircle cx='34' cy='188' r='4'/%3E%3Ccircle cx='54' cy='188' r='4'/%3E%3Cpath d='M38 188 h12'/%3E%3Ctext x='92' y='198' fill='%23ea580c' fill-opacity='0.12' stroke='none' font-family='monospace' font-size='15'%3E@dev%3C/text%3E%3Cpath d='M174 176 l3 6 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1 z'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 220px 220px;
+  }
 }

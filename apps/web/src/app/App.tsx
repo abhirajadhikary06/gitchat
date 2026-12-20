@@ -241,16 +241,17 @@ function AuthenticatedApp() {
       {activeConversationId ? (
         <ChatView conversationId={activeConversationId} />
       ) : (
-        <div className="flex h-full flex-col items-center justify-center bg-black text-zinc-400">
+        <div className="bg-gitchat-doodle relative flex h-full flex-col items-center justify-center text-zinc-400">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.2),rgba(0,0,0,0.75))]" />
           <img
             src="/logo.png"
             alt="gitchat"
-            className="mb-4 h-20 w-20 rounded-2xl shadow-[0_0_50px_rgba(249,115,22,0.35)]"
+            className="relative z-10 mb-4 h-20 w-20 rounded-2xl shadow-[0_0_50px_rgba(249,115,22,0.35)]"
           />
-          <p className="text-xl font-bold tracking-tight text-white">
+          <p className="relative z-10 text-xl font-bold tracking-tight text-white">
             Welcome to gitchat
           </p>
-          <p className="mt-1 text-sm">
+          <p className="relative z-10 mt-1 text-sm text-zinc-400">
             Select a conversation or discover developers to start chatting
           </p>
         </div>
