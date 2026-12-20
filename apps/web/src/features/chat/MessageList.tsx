@@ -534,7 +534,7 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                     <div
                       className={`max-w-[75%] sm:max-w-[420px] rounded-2xl px-3.5 py-2 ${
                         isMine
-                          ? 'rounded-br-md bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-white shadow-md shadow-orange-500/15'
+                          ? 'rounded-br-md border border-orange-500/25 bg-[#1f1b18] text-zinc-100'
                           : 'rounded-bl-md border border-white/[0.08] bg-[#141417] text-zinc-100'
                       }`}
                     >
@@ -779,17 +779,50 @@ function GitHubLinkCard({ content, isMine }: { content: string; isMine: boolean 
     ? content.match(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/)
     : null;
 
+  const owner = urlMatch ? urlMatch[1] : shortMatch?.[1];
+  const repo = urlMatch ? urlMatch[2] : shortMatch?.[2];
+  const kind = urlMatch ? urlMatch[3] : shortMatch ? 'issues' : undefined;
+  const refId = urlMatch ? urlMatch[4] : shortMatch?.[3];
+  const url = urlMatch
+    ? urlMatch[0]
+    : owner && repo && refId
+      ? `https://github.com/${owner}/${repo}/issues/${refId}`
+      : '';
+
+  const canFetchState = Boolean(owner && repo && refId && (kind === 'issues' || kind === 'pull'));
+
+  const { data: ghMeta } = useQuery({
+    queryKey: ['github-meta', owner, repo, kind, refId],
+    queryFn: async () => {
+      const endpoint =
+        kind === 'pull'
+          ? `https://api.github.com/repos/${owner}/${repo}/pulls/${refId}`
+          : `https://api.github.com/repos/${owner}/${repo}/issues/${refId}`;
+      const res = await fetch(endpoint, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as {
+        state?: string;
+        merged?: boolean;
+        title?: string;
+        pull_request?: { merged_at?: string | null };
+      };
+    },
+    enabled: canFetchState,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
   if (!urlMatch && !shortMatch) return null;
 
-  const owner = urlMatch ? urlMatch[1] : shortMatch![1];
-  const repo = urlMatch ? urlMatch[2] : shortMatch![2];
-  const kind = urlMatch ? urlMatch[3] : 'issues';
-  const refId = urlMatch ? urlMatch[4] : shortMatch![3];
-  const url = urlMatch ? urlMatch[0] : `https://github.com/${owner}/${repo}/issues/${refId}`;
-
   const lower = content.toLowerCase();
-  const isMerged = lower.includes('merged');
-  const isClosed = lower.includes('closed');
+  const isMerged = Boolean(
+    ghMeta?.merged || ghMeta?.pull_request?.merged_at || (!ghMeta && lower.includes('merged')),
+  );
+  const isClosed = Boolean(
+    ghMeta?.state === 'closed' || (!ghMeta && lower.includes('closed')),
+  );
 
   let Icon = GitBranch;
   let colorClass = 'text-slate-400';
@@ -838,16 +871,20 @@ function GitHubLinkCard({ content, isMine }: { content: string; isMine: boolean 
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className={`mt-1.5 flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition ${
+      className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3 py-2 text-xs transition ${
         isMine
-          ? 'border-brand-400/40 bg-brand-700/50 text-white hover:bg-brand-700/70'
-          : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+          ? 'border-white/25 bg-black/25 text-white hover:bg-black/35'
+          : 'border-white/10 bg-[#0d0d11] text-zinc-100 hover:border-orange-500/40'
       }`}
     >
       <Icon className={`h-4 w-4 shrink-0 ${colorClass}`} />
       <div className="min-w-0">
-        <div className="font-semibold">{owner}/{repo}</div>
-        <div className="opacity-80">{label}</div>
+        <div className="truncate font-semibold">
+          {ghMeta?.title ? ghMeta.title : `${owner}/${repo}`}
+        </div>
+        <div className="truncate opacity-80">
+          {ghMeta?.title ? `${owner}/${repo} · ${label}` : label}
+        </div>
       </div>
     </a>
   );
