@@ -7,8 +7,14 @@ import {
   Trash2,
   Forward,
   GitPullRequest,
+  GitPullRequestClosed,
+  GitMerge,
   CircleDot,
+  CheckCircle2,
   GitBranch,
+  GitCommit,
+  Tag,
+  MessageSquare,
   Smile,
 } from 'lucide-react';
 import { api } from '@/services/api';
@@ -766,14 +772,66 @@ function AttachmentPreview({ attachment, isMine }: { attachment: any; isMine: bo
 }
 
 function GitHubLinkCard({ content, isMine }: { content: string; isMine: boolean }) {
-  const match = content.match(
-    /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:\/(issues|pull)\/(\d+))?/,
+  const urlMatch = content.match(
+    /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:\/(issues|pull|commit|releases|discussions)\/([A-Za-z0-9_.-]+))?/,
   );
-  if (!match) return null;
+  const shortMatch = !urlMatch
+    ? content.match(/\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/)
+    : null;
 
-  const [url, owner, repo, kind, num] = match;
-  const Icon = kind === 'pull' ? GitPullRequest : kind === 'issues' ? CircleDot : GitBranch;
-  const label = kind === 'pull' ? `PR #${num}` : kind === 'issues' ? `Issue #${num}` : 'Repository';
+  if (!urlMatch && !shortMatch) return null;
+
+  const owner = urlMatch ? urlMatch[1] : shortMatch![1];
+  const repo = urlMatch ? urlMatch[2] : shortMatch![2];
+  const kind = urlMatch ? urlMatch[3] : 'issues';
+  const refId = urlMatch ? urlMatch[4] : shortMatch![3];
+  const url = urlMatch ? urlMatch[0] : `https://github.com/${owner}/${repo}/issues/${refId}`;
+
+  const lower = content.toLowerCase();
+  const isMerged = lower.includes('merged');
+  const isClosed = lower.includes('closed');
+
+  let Icon = GitBranch;
+  let colorClass = 'text-slate-400';
+  let label = 'Repository';
+
+  if (kind === 'pull') {
+    if (isMerged) {
+      Icon = GitMerge;
+      colorClass = 'text-purple-400';
+      label = `PR #${refId} · Merged`;
+    } else if (isClosed) {
+      Icon = GitPullRequestClosed;
+      colorClass = 'text-red-400';
+      label = `PR #${refId} · Closed`;
+    } else {
+      Icon = GitPullRequest;
+      colorClass = 'text-emerald-400';
+      label = `PR #${refId} · Open`;
+    }
+  } else if (kind === 'issues') {
+    if (isClosed) {
+      Icon = CheckCircle2;
+      colorClass = 'text-purple-400';
+      label = `Issue #${refId} · Closed`;
+    } else {
+      Icon = CircleDot;
+      colorClass = 'text-emerald-400';
+      label = `Issue #${refId} · Open`;
+    }
+  } else if (kind === 'commit') {
+    Icon = GitCommit;
+    colorClass = 'text-amber-400';
+    label = `Commit ${refId?.slice(0, 7)}`;
+  } else if (kind === 'releases') {
+    Icon = Tag;
+    colorClass = 'text-sky-400';
+    label = `Release ${refId}`;
+  } else if (kind === 'discussions') {
+    Icon = MessageSquare;
+    colorClass = 'text-indigo-400';
+    label = `Discussion #${refId}`;
+  }
 
   return (
     <a
@@ -786,7 +844,7 @@ function GitHubLinkCard({ content, isMine }: { content: string; isMine: boolean 
           : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
       }`}
     >
-      <Icon className="h-4 w-4 shrink-0 text-emerald-400" />
+      <Icon className={`h-4 w-4 shrink-0 ${colorClass}`} />
       <div className="min-w-0">
         <div className="font-semibold">{owner}/{repo}</div>
         <div className="opacity-80">{label}</div>

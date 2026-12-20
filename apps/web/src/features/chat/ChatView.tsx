@@ -69,10 +69,20 @@ export function ChatView({ conversationId }: Props) {
       }
     };
 
+    const onRead = (event: any) => {
+      const { conversationId: cid, messageId, userId: readerId, readAt } = event.payload || {};
+      if (cid === conversationId && messageId) {
+        updateMessage(conversationId, messageId, {
+          receipts: [{ userId: readerId, readAt: readAt || new Date().toISOString() }],
+        } as any);
+      }
+    };
+
     socket.on(ServerEvents.MESSAGE_CREATED, onCreated);
     socket.on(ServerEvents.TYPING_START, onTypingStart);
     socket.on(ServerEvents.TYPING_STOP, onTypingStop);
     socket.on(ServerEvents.MESSAGE_EDITED, onEdited);
+    socket.on(ServerEvents.MESSAGE_READ, onRead);
 
     // Mark read
     api.markConversationRead(conversationId).catch(() => {});
@@ -82,6 +92,7 @@ export function ChatView({ conversationId }: Props) {
       socket.off(ServerEvents.TYPING_START, onTypingStart);
       socket.off(ServerEvents.TYPING_STOP, onTypingStop);
       socket.off(ServerEvents.MESSAGE_EDITED, onEdited);
+      socket.off(ServerEvents.MESSAGE_READ, onRead);
     };
   }, [conversationId, appendMessage, setTyping, updateMessage, queryClient]);
 
@@ -102,10 +113,7 @@ export function ChatView({ conversationId }: Props) {
         pending: true,
       };
 
-      queryClient.setQueryData(['messages', conversationId], (old: any) => {
-        if (!old) return { items: [optimisticMsg], nextCursor: null, hasMore: false };
-        return { ...old, items: [...(old.items || []), optimisticMsg] };
-      });
+      appendMessage(conversationId, optimisticMsg as any);
 
       socket.emit(
         ClientEvents.MESSAGE_SEND,
@@ -116,20 +124,18 @@ export function ChatView({ conversationId }: Props) {
           idempotencyKey,
         },
         (ack: any) => {
-          queryClient.setQueryData(['messages', conversationId], (old: any) => {
-            if (!old) return old;
-            return {
-              ...old,
-              items: (old.items || []).filter((m: any) => m.id !== idempotencyKey),
-            };
-          });
+          if (ack?.message) {
+            updateMessage(conversationId, idempotencyKey, { ...ack.message, pending: false } as any);
+          } else {
+            updateMessage(conversationId, idempotencyKey, { pending: false } as any);
+          }
           if (ack?.error) {
             console.error('Send failed:', ack.error);
           }
         },
       );
     },
-    [conversationId, user, queryClient],
+    [conversationId, user, appendMessage, updateMessage],
   );
 
   const typingUserIds = useChatStore((s) => s.typingUsers[conversationId]) ?? [];
