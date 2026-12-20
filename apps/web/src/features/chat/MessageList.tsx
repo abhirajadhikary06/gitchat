@@ -490,6 +490,16 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
           <div className="space-y-2">
             {group.messages.map((msg) => {
               const isMine = msg.senderId === currentUserId;
+              // System messages (call logs, etc.) render as a centred pill
+              if (msg.type === 'system') {
+                return (
+                  <div key={msg.id} className="flex items-center justify-center py-0.5">
+                    <span className="rounded-full bg-slate-100 px-3 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      {msg.content}
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <div
                   key={msg.id}

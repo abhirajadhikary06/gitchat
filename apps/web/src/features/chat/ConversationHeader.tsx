@@ -15,7 +15,7 @@ export function ConversationHeader({ conversation }: Props) {
   const setActiveConversation = useChatStore((s) => s.setActiveConversation);
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeCall, setActiveCall] = useState<{ id: string; video: boolean } | null>(null);
+  const [activeCall, setActiveCall] = useState<{ id: string; video: boolean; startedAt: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -53,7 +53,7 @@ export function ConversationHeader({ conversation }: Props) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video });
       streamRef.current = stream;
       const call = (await api.initiateCall(conversation.id)) as { id: string };
-      setActiveCall({ id: call?.id || 'local', video });
+      setActiveCall({ id: call?.id || 'local', video, startedAt: Date.now() });
       setTimeout(() => {
         if (videoRef.current) videoRef.current.srcObject = stream;
       }, 50);
@@ -69,10 +69,18 @@ export function ConversationHeader({ conversation }: Props) {
   };
 
   const endCall = () => {
+    if (!activeCall) return;
+    const durationSeconds = Math.round((Date.now() - activeCall.startedAt) / 1000);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-    if (activeCall?.id && activeCall.id !== 'local') {
+    if (activeCall.id && activeCall.id !== 'local') {
       api.endCall(activeCall.id).catch(() => {});
+      getSocket().emit(ClientEvents.CALL_END, {
+        callId: activeCall.id,
+        conversationId: conversation.id,
+        durationSeconds,
+        callType: activeCall.video ? 'video' : 'voice',
+      });
     }
     setActiveCall(null);
   };
