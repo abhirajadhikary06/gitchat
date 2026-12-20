@@ -129,35 +129,33 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                       >
                         <Forward className="h-3.5 w-3.5" />
                       </button>
-                      {isMine && (
-                        <>
+                      <button
+                        type="button"
+                        onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
+                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+                        title="Delete message"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      {menuMsgId === msg.id && (
+                        <div className="absolute right-0 top-6 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
                           <button
                             type="button"
-                            onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
-                            className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
-                            title="Delete message"
+                            onClick={() => handleDeleteForMe(msg.id)}
+                            className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete for me
                           </button>
-                          {menuMsgId === msg.id && (
-                            <div className="absolute right-0 top-6 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteForMe(msg.id)}
-                                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                Delete for me
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteForEveryone(msg.id)}
-                                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                              >
-                                Delete for everyone
-                              </button>
-                            </div>
+                          {isMine && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteForEveryone(msg.id)}
+                              className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              Delete for everyone
+                            </button>
                           )}
-                        </>
+                        </div>
                       )}
                     </div>
                   )}

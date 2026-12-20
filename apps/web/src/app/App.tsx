@@ -1,17 +1,73 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { Phone, PhoneOff } from 'lucide-react';
+import { ServerEvents } from '@gitchat/shared';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ChatView } from '@/features/chat/ChatView';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
+import { getSocket, disconnectSocket } from '@/services/socket';
+import { api } from '@/services/api';
 
 function AuthenticatedApp() {
   const activeConversationId = useChatStore((s) => s.activeConversationId);
+  const setActiveConversation = useChatStore((s) => s.setActiveConversation);
+  const user = useAuthStore((s) => s.user);
+  const [incomingCall, setIncomingCall] = useState<{
+    callId: string;
+    conversationId: string;
+    fromUserId: string;
+    video?: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onCallSignal = (payload: any) => {
+      if (payload?.type === 'offer' && payload?.fromUserId !== user?.id) {
+        setIncomingCall(payload);
+      }
+    };
+    socket.on(ServerEvents.CALL_SIGNAL, onCallSignal);
+    return () => {
+      socket.off(ServerEvents.CALL_SIGNAL, onCallSignal);
+      disconnectSocket();
+    };
+  }, [user?.id]);
 
   return (
     <AppShell>
+      {incomingCall && (
+        <div className="fixed right-4 top-4 z-50 flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-2xl">
+          <span className="text-xs font-medium">
+            Incoming {incomingCall.video ? 'video' : 'voice'} call…
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (incomingCall.callId) api.acceptCall(incomingCall.callId).catch(() => {});
+              setActiveConversation(incomingCall.conversationId);
+              setIncomingCall(null);
+            }}
+            className="rounded-full bg-emerald-600 p-1.5 text-white hover:bg-emerald-700"
+            title="Accept"
+          >
+            <Phone className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (incomingCall.callId) api.rejectCall(incomingCall.callId).catch(() => {});
+              setIncomingCall(null);
+            }}
+            className="rounded-full bg-red-600 p-1.5 text-white hover:bg-red-700"
+            title="Reject"
+          >
+            <PhoneOff className="h-4 w-4" />
+          </button>
+        </div>
+      )}
       {activeConversationId ? (
         <ChatView conversationId={activeConversationId} />
       ) : (

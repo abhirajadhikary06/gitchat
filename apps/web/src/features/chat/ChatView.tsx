@@ -146,7 +146,7 @@ export function ChatView({ conversationId }: Props) {
             Loading messages…
           </div>
         ) : (
-          <MessageList messages={messages[conversationId] || []} currentUserId={user?.id} />
+          <MessageList messages={messages[conversationId] || []} currentUserId={user?.id} conversationId={conversationId} />
         )}
         <div ref={bottomRef} />
       </div>

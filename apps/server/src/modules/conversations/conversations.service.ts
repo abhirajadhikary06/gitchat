@@ -123,13 +123,11 @@ export class ConversationsService {
       .map((m: any) => {
         const lastMessage = m.conversation.messages[0] ?? null;
         const unread =
-          lastMessage && m.lastReadAt
-            ? lastMessage.createdAt > m.lastReadAt
+          lastMessage && lastMessage.senderId !== userId
+            ? !m.lastReadAt || lastMessage.createdAt > m.lastReadAt
               ? 1
               : 0
-            : lastMessage
-              ? 1
-              : 0;
+            : 0;
 
         return {
           id: m.conversation.id,
