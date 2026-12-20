@@ -11,7 +11,6 @@ export const serverEnvSchema = z.object({
 
   // Database
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  DIRECT_URL: z.string().min(1).optional(),
 
   // Redis (optional — falls back to in-memory)
   REDIS_URL: z.string().min(1).optional(),
