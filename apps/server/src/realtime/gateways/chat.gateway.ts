@@ -280,17 +280,44 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage(ClientEvents.CALL_SIGNAL)
   async onCallSignal(
     @ConnectedSocket() client: Socket,
-    @MessageBody() body: { targetUserId: string; signal: unknown },
+    @MessageBody() body: { targetUserId?: string; conversationId?: string; callId?: string; signal?: unknown; type?: string; video?: boolean },
   ) {
     const userId = this.socketUsers.get(client.id);
     if (!userId) return;
 
-    this.server.to(`user:${body.targetUserId}`).emit(ServerEvents.CALL_SIGNAL, {
-      v: '1',
-      type: ServerEvents.CALL_SIGNAL,
-      payload: { fromUserId: userId, signal: body.signal },
-      timestamp: new Date().toISOString(),
-    });
+    // New-style: caller sends { conversationId, callId, type: 'offer', video }
+    // Notify all OTHER members of the conversation with CALL_INCOMING
+    if (body.type === 'offer' && body.conversationId) {
+      const members = await this.conversationsService['prisma'].conversationMember.findMany({
+        where: { conversationId: body.conversationId, leftAt: null },
+        include: { user: { select: { id: true, displayName: true, avatarUrl: true } } },
+      });
+      for (const m of members) {
+        if (m.userId === userId) continue; // skip caller
+        this.server.to(`user:${m.userId}`).emit(ServerEvents.CALL_INCOMING, {
+          v: '1',
+          type: ServerEvents.CALL_INCOMING,
+          payload: {
+            callId: body.callId,
+            conversationId: body.conversationId,
+            fromUserId: userId,
+            video: body.video ?? false,
+          },
+          timestamp: new Date().toISOString(),
+        });
+      }
+      return { ok: true };
+    }
+
+    // Legacy / WebRTC signal relay: { targetUserId, signal }
+    if (body.targetUserId) {
+      this.server.to(`user:${body.targetUserId}`).emit(ServerEvents.CALL_SIGNAL, {
+        v: '1',
+        type: ServerEvents.CALL_SIGNAL,
+        payload: { fromUserId: userId, signal: body.signal ?? body },
+        timestamp: new Date().toISOString(),
+      });
+    }
   }
 
   /** Helper for other services to emit into a conversation room */

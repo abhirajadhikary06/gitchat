@@ -146,7 +146,8 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                   key={msg.id}
                   className={`group relative flex items-start gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
-                  {!msg.pending && (
+                  {/* Action buttons — left of bubble for received, right for sent */}
+                  {!msg.pending && !isMine && (
                     <div className="relative flex shrink-0 items-center gap-0.5 self-center">
                       <button
                         type="button"
@@ -167,11 +168,7 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                         </button>
                         {menuMsgId === msg.id && (
                           <>
-                            {/* backdrop to close on outside click */}
-                            <div
-                              className="fixed inset-0 z-10"
-                              onClick={() => setMenuMsgId(null)}
-                            />
+                            <div className="fixed inset-0 z-10" onClick={() => setMenuMsgId(null)} />
                             <div className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
                               <button
                                 type="button"
@@ -180,15 +177,6 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                               >
                                 Delete for me
                               </button>
-                              {isMine && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteForEveryone(msg.id)}
-                                  className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                >
-                                  Delete for everyone
-                                </button>
-                              )}
                             </div>
                           </>
                         )}
@@ -261,6 +249,50 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                       </div>
                     )}
                   </div>
+                  {/* Action buttons — right of bubble for sender's own messages */}
+                  {!msg.pending && isMine && (
+                    <div className="relative flex shrink-0 items-center gap-0.5 self-center">
+                      <button
+                        type="button"
+                        onClick={() => setForwardMsg(msg)}
+                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-brand-600 group-hover:opacity-100 dark:hover:bg-slate-800"
+                        title="Forward message"
+                      >
+                        <Forward className="h-3.5 w-3.5" />
+                      </button>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
+                          className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+                          title="Message options"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        {menuMsgId === msg.id && (
+                          <>
+                            <div className="fixed inset-0 z-10" onClick={() => setMenuMsgId(null)} />
+                            <div className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteForMe(msg.id)}
+                                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                Delete for me
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteForEveryone(msg.id)}
+                                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              >
+                                Delete for everyone
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

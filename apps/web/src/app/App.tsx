@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { Phone, PhoneOff } from 'lucide-react';
+import { Phone, PhoneOff, Video } from 'lucide-react';
 import { ServerEvents } from '@gitchat/shared';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -19,19 +19,30 @@ function AuthenticatedApp() {
     callId: string;
     conversationId: string;
     fromUserId: string;
-    video?: boolean;
+    video: boolean;
   } | null>(null);
+  // Track active call state so the caller's UI can ring too
+  const ringtoneRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
-    const onCallSignal = (payload: any) => {
-      if (payload?.type === 'offer' && payload?.fromUserId !== user?.id) {
-        setIncomingCall(payload);
+
+    // Server now emits CALL_INCOMING to notify other members of a new call
+    const onCallIncoming = (event: any) => {
+      const p = event?.payload ?? event;
+      if (p?.fromUserId && p.fromUserId !== user?.id) {
+        setIncomingCall({
+          callId: p.callId,
+          conversationId: p.conversationId,
+          fromUserId: p.fromUserId,
+          video: p.video ?? false,
+        });
       }
     };
-    socket.on(ServerEvents.CALL_SIGNAL, onCallSignal);
+
+    socket.on(ServerEvents.CALL_INCOMING, onCallIncoming);
     return () => {
-      socket.off(ServerEvents.CALL_SIGNAL, onCallSignal);
+      socket.off(ServerEvents.CALL_INCOMING, onCallIncoming);
       disconnectSocket();
     };
   }, [user?.id]);
@@ -40,9 +51,16 @@ function AuthenticatedApp() {
     <AppShell>
       {incomingCall && (
         <div className="fixed right-4 top-4 z-50 flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-white shadow-2xl">
-          <span className="text-xs font-medium">
-            Incoming {incomingCall.video ? 'video' : 'voice'} call…
-          </span>
+          <div className="flex items-center gap-2">
+            {incomingCall.video ? (
+              <Video className="h-4 w-4 text-brand-400" />
+            ) : (
+              <Phone className="h-4 w-4 text-brand-400" />
+            )}
+            <span className="text-xs font-medium">
+              Incoming {incomingCall.video ? 'video' : 'voice'} call…
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => {

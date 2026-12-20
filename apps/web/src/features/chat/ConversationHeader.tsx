@@ -86,7 +86,13 @@ export function ConversationHeader({ conversation }: Props) {
     setMenuOpen(false);
   };
 
-  const handleDeleteChat = () => {
+  const handleDeleteChat = async () => {
+    setMenuOpen(false);
+    try {
+      await api.deleteConversation(conversation.id);
+    } catch {
+      // best-effort — still clear local state
+    }
     queryClient.setQueryData(['messages', conversation.id], {
       items: [],
       nextCursor: null,
@@ -96,7 +102,6 @@ export function ConversationHeader({ conversation }: Props) {
       Array.isArray(old) ? old.filter((c: any) => c.id !== conversation.id) : old,
     );
     setActiveConversation(null);
-    setMenuOpen(false);
   };
 
   return (
