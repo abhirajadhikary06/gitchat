@@ -288,13 +288,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     // New-style: caller sends { conversationId, callId, type: 'offer', video }
     // Notify all OTHER members of the conversation with CALL_INCOMING
     if (body.type === 'offer' && body.conversationId) {
-      const members = await this.conversationsService['prisma'].conversationMember.findMany({
-        where: { conversationId: body.conversationId, leftAt: null },
-        include: { user: { select: { id: true, displayName: true, avatarUrl: true } } },
-      });
-      for (const m of members) {
-        if (m.userId === userId) continue; // skip caller
-        this.server.to(`user:${m.userId}`).emit(ServerEvents.CALL_INCOMING, {
+      const otherUserIds = await this.conversationsService.getOtherMemberIds(body.conversationId, userId);
+      for (const targetId of otherUserIds) {
+        this.server.to(`user:${targetId}`).emit(ServerEvents.CALL_INCOMING, {
           v: '1',
           type: ServerEvents.CALL_INCOMING,
           payload: {

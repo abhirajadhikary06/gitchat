@@ -235,6 +235,17 @@ export class ConversationsService {
    * For direct conversations this hides it from their list permanently.
    * The other participant's history is unaffected.
    */
+  /**
+   * Returns all active member userIds for a conversation (excluding the caller).
+   */
+  async getOtherMemberIds(conversationId: string, excludeUserId: string): Promise<string[]> {
+    const members = await this.prisma.conversationMember.findMany({
+      where: { conversationId, leftAt: null, userId: { not: excludeUserId } },
+      select: { userId: true },
+    });
+    return members.map((m: { userId: string }) => m.userId);
+  }
+
   async leaveConversation(conversationId: string, userId: string) {
     await this.assertMembership(conversationId, userId);
     await this.prisma.conversationMember.updateMany({

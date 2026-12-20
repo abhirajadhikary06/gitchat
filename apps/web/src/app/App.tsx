@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Phone, PhoneOff, Video } from 'lucide-react';
 import { ServerEvents } from '@gitchat/shared';
@@ -21,8 +21,6 @@ function AuthenticatedApp() {
     fromUserId: string;
     video: boolean;
   } | null>(null);
-  // Track active call state so the caller's UI can ring too
-  const ringtoneRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
