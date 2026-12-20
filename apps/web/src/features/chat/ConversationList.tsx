@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { api } from '@/services/api';
@@ -9,7 +8,6 @@ export function ConversationList() {
   const user = useAuthStore((s) => s.user);
   const { activeConversationId, setActiveConversation } = useChatStore();
   const queryClient = useQueryClient();
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data: conversations = [], isLoading } = useQuery({
     queryKey: ['conversations'],

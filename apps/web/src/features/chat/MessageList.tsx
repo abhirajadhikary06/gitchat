@@ -179,9 +179,10 @@ function ReactionBar({
   const queryClient = useQueryClient();
 
   const grouped = reactions.reduce((acc: Record<string, { count: number; mine: boolean }>, r: any) => {
-    if (!acc[r.emoji]) acc[r.emoji] = { count: 0, mine: false };
-    acc[r.emoji].count++;
-    if (r.userId === currentUserId) acc[r.emoji].mine = true;
+    const entry = acc[r.emoji] ?? { count: 0, mine: false };
+    entry.count++;
+    if (r.userId === currentUserId) entry.mine = true;
+    acc[r.emoji] = entry;
     return acc;
   }, {});
 

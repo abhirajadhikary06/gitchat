@@ -82,7 +82,7 @@ function AuthenticatedApp() {
       }
     };
 
-    const onCallEnded = (event: any) => {
+    const onCallEnded = (_event: any) => {
       // Either side ended — tear down this side unconditionally
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
