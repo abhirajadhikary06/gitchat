@@ -45,7 +45,18 @@ export function ChatView({ conversationId }: Props) {
     const onCreated = (event: any) => {
       const msg = event.payload;
       if (msg.conversationId === conversationId) {
-        appendMessage(conversationId, msg);
+        if (msg.idempotencyKey) {
+          const existing = (useChatStore.getState().messages[conversationId] || []).some(
+            (m: any) => m.id === msg.idempotencyKey || m.id === msg.id,
+          );
+          if (existing) {
+            updateMessage(conversationId, msg.idempotencyKey, { ...msg, pending: false } as any);
+          } else {
+            appendMessage(conversationId, msg);
+          }
+        } else {
+          appendMessage(conversationId, msg);
+        }
       }
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
     };

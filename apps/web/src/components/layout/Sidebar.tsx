@@ -22,14 +22,12 @@ export function Sidebar() {
   const [tab, setTab] = useState<Tab>('conversations');
 
   return (
-    <aside className="flex w-80 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <aside className="flex w-80 flex-col border-r border-white/10 bg-[#0c0c10] text-slate-100">
       {/* Logo + user */}
-      <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
+      <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-            <span className="font-mono text-sm font-bold">{`{}`}</span>
-          </div>
-          <span className="text-lg font-semibold tracking-tight">GitChat</span>
+          <img src="/favicon.svg" alt="gitchat" className="h-8 w-8 rounded-lg shadow-md shadow-orange-500/20" />
+          <span className="text-lg font-bold tracking-tight text-white">gitchat</span>
         </div>
         {user && (
           <button
