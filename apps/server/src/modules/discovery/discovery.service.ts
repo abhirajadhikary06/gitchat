@@ -45,7 +45,7 @@ export class DiscoveryService {
       take: limit,
     });
 
-    const exactUserIds = new Set(exactIdentities.map((i) => i.userId));
+    const exactUserIds = new Set(exactIdentities.map((i: any) => i.userId));
 
     // Prefix / contains on display name and username
     const fuzzyUsers = await this.prisma.user.findMany({
@@ -79,13 +79,13 @@ export class DiscoveryService {
 
     // Rank: exact first, then fuzzy
     const items = [
-      ...exactIdentities.map((i) => ({
+      ...exactIdentities.map((i: any) => ({
         ...i.user,
         matchType: 'exact' as const,
         matchedUsername: i.username,
         registered: true,
       })),
-      ...fuzzyUsers.map((u) => ({
+      ...fuzzyUsers.map((u: any) => ({
         ...u,
         matchType: 'fuzzy' as const,
         matchedUsername: u.identities[0]?.username ?? null,

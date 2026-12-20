@@ -14,7 +14,6 @@ import { MessagesService } from '../../modules/messages/messages.service';
 import { PresenceService } from '../../modules/presence/presence.service';
 import { ConversationsService } from '../../modules/conversations/conversations.service';
 import { ClientEvents, ServerEvents } from '@gitchat/shared';
-import { ConfigService } from '@nestjs/config';
 
 /**
  * Real-time gateway.
@@ -43,7 +42,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly messagesService: MessagesService,
     private readonly presenceService: PresenceService,
     private readonly conversationsService: ConversationsService,
-    private readonly config: ConfigService,
   ) {}
 
   async handleConnection(client: Socket) {

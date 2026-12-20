@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { StorageService } from '../../infrastructure/storage/storage.service';
 import {
   MAX_IMAGE_SIZE,
@@ -52,7 +52,7 @@ export class MediaService {
     };
   }
 
-  async getDownloadUrl(storageKey: string, userId: string) {
+  async getDownloadUrl(storageKey: string, _userId: string) {
     // Authorization for specific attachments is enforced at the message layer.
     // This endpoint issues a short-lived signed URL after the caller has been authenticated.
     if (!this.storage.isAvailable) {

@@ -6,7 +6,6 @@ import {
   Req,
   Res,
   UseGuards,
-  UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

@@ -1,6 +1,5 @@
 import {
   Injectable,
-  NotFoundException,
   ForbiddenException,
   BadRequestException,
   ConflictException,
@@ -120,8 +119,8 @@ export class ConversationsService {
     });
 
     return memberships
-      .filter((m) => !m.conversation.deletedAt)
-      .map((m) => {
+      .filter((m: any) => !m.conversation.deletedAt)
+      .map((m: any) => {
         const lastMessage = m.conversation.messages[0] ?? null;
         const unread =
           lastMessage && m.lastReadAt

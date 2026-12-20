@@ -24,7 +24,7 @@ export class CallsService {
         initiatedById: userId,
         status: 'ringing',
         participants: {
-          create: members.map((m) => ({
+          create: members.map((m: { userId: string }) => ({
             userId: m.userId,
             status: m.userId === userId ? 'joined' : 'invited',
             joinedAt: m.userId === userId ? new Date() : null,
@@ -44,7 +44,7 @@ export class CallsService {
     });
     if (!call) throw new NotFoundException('Call not found');
 
-    const participant = call.participants.find((p) => p.userId === userId);
+    const participant = call.participants.find((p: { userId: string }) => p.userId === userId);
     if (!participant) throw new ForbiddenException('Not a participant');
 
     await this.prisma.callParticipant.update({
@@ -92,7 +92,7 @@ export class CallsService {
     });
     if (!call) throw new NotFoundException('Call not found');
 
-    const isParticipant = call.participants.some((p) => p.userId === userId);
+    const isParticipant = call.participants.some((p: { userId: string }) => p.userId === userId);
     if (!isParticipant) throw new ForbiddenException();
 
     await this.prisma.callSession.update({

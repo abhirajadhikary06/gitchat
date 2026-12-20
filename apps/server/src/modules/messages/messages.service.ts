@@ -57,7 +57,7 @@ export class MessagesService {
       throw new BadRequestException('Message content or attachments required');
     }
 
-    const message = await this.prisma.$transaction(async (tx) => {
+    const message = await this.prisma.$transaction(async (tx: any) => {
       const msg = await tx.message.create({
         data: {
           conversationId: data.conversationId,
