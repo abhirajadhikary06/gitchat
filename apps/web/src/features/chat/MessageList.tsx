@@ -374,9 +374,19 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
 
   const handleDeleteForEveryone = async (messageId: string) => {
     setMenuMsgId(null);
+    // Optimistically remove from local cache immediately
+    removeFromCache(messageId);
     try {
       await api.deleteMessage(messageId, 'everyone');
-      removeFromCache(messageId);
+      // Emit via socket so the gateway broadcasts MESSAGE_DELETED to all
+      // other clients in the room
+      if (conversationId) {
+        getSocket().emit(ClientEvents.MESSAGE_DELETE, {
+          conversationId,
+          messageId,
+          scope: 'everyone',
+        });
+      }
     } catch { /* ignore */ }
   };
 
@@ -626,15 +636,49 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
 function LocationBubble({ content, isMine }: { content: string; isMine: boolean }) {
   try {
     const loc = JSON.parse(content);
-    const mapUrl = `https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lng}#map=15/${loc.lat}/${loc.lng}`;
+    const { lat, lng, label } = loc;
+    const mapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`;
+    // Static map tile via OpenStreetMap tile server (free, no API key needed)
+    const zoom = 14;
+    // Convert lat/lng to tile numbers for the preview image
+    const n = Math.pow(2, zoom);
+    const xtile = Math.floor(((lng + 180) / 360) * n);
+    const latRad = (lat * Math.PI) / 180;
+    const ytile = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+    const tileUrl = `https://tile.openstreetmap.org/${zoom}/${xtile}/${ytile}.png`;
+
     return (
       <a
         href={mapUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className={`block text-sm underline ${isMine ? 'text-brand-100' : 'text-brand-600'}`}
+        className="block overflow-hidden rounded-lg"
       >
-        📍 {loc.label || `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`}
+        {/* Map tile preview */}
+        <div className="relative h-32 w-full overflow-hidden rounded-t-lg bg-slate-200 dark:bg-slate-700">
+          <img
+            src={tileUrl}
+            alt="Map preview"
+            className="h-full w-full object-cover"
+            crossOrigin="anonymous"
+          />
+          {/* Pin marker centred over the tile */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-red-500 shadow-md text-sm">
+              📍
+            </div>
+          </div>
+        </div>
+        {/* Footer label */}
+        <div
+          className={`rounded-b-lg px-2.5 py-1.5 text-xs font-medium ${
+            isMine
+              ? 'bg-brand-700/60 text-brand-100'
+              : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+          }`}
+        >
+          {label || `${lat.toFixed(5)}, ${lng.toFixed(5)}`} · tap to open
+        </div>
       </a>
     );
   } catch {

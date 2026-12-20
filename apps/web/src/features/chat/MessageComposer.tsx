@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { Send, Paperclip, MapPin, Mic, Image, Film, Music } from 'lucide-react';
+import { Send, MapPin, Mic, Image, Film, Music, Paperclip } from 'lucide-react';
 import { getSocket, ClientEvents } from '@/services/socket';
 import { api } from '@/services/api';
 
@@ -16,6 +16,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const audioFileRef = useRef<HTMLInputElement>(null);
   const videoFileRef = useRef<HTMLInputElement>(null);
+  const anyFileRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -51,23 +52,39 @@ export function MessageComposer({ conversationId, onSend }: Props) {
     }
   };
 
-  const shareLocation = async () => {
+  const shareLocation = () => {
     if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      await api.shareLocation({
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const content = JSON.stringify({
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        label: null,
+        sharedAt: new Date().toISOString(),
+      });
+      // Send via socket so the gateway broadcasts to the whole room (including sender)
+      getSocket().emit(ClientEvents.MESSAGE_SEND, {
         conversationId,
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
+        content,
+        type: 'location',
+        idempotencyKey: crypto.randomUUID(),
       });
     });
   };
 
   const uploadAndSend = async (file: File) => {
+    const MAX_SIZE = 9 * 1024 * 1024; // 9 MB
+    if (file.size > MAX_SIZE) {
+      alert(`File too large. Maximum size is 9 MB (this file is ${(file.size / 1024 / 1024).toFixed(1)} MB).`);
+      return;
+    }
     setUploading(true);
     try {
+      // Use a safe MIME type fallback for unknown types so the server accepts it
+      const safeMime = file.type || 'application/octet-stream';
+
       const { storageKey, uploadUrl } = await api.getUploadUrl({
         fileName: file.name,
-        mimeType: file.type,
+        mimeType: safeMime,
         sizeBytes: file.size,
         purpose: 'attachment',
       });
@@ -75,14 +92,14 @@ export function MessageComposer({ conversationId, onSend }: Props) {
       await fetch(uploadUrl, {
         method: 'PUT',
         body: file,
-        headers: { 'Content-Type': file.type },
+        headers: { 'Content-Type': safeMime },
       });
 
-      const msgType = file.type.startsWith('image/')
+      const msgType = safeMime.startsWith('image/')
         ? 'image'
-        : file.type.startsWith('video/')
+        : safeMime.startsWith('video/')
           ? 'video'
-          : file.type.startsWith('audio/')
+          : safeMime.startsWith('audio/')
             ? 'audio'
             : 'document';
 
@@ -91,7 +108,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         content: file.name,
         type: msgType,
         idempotencyKey: crypto.randomUUID(),
-        attachments: [{ storageKey, fileName: file.name, mimeType: file.type, sizeBytes: file.size }],
+        attachments: [{ storageKey, fileName: file.name, mimeType: safeMime, sizeBytes: file.size }],
       });
     } catch (err) {
       console.error('Upload failed', err);
@@ -143,6 +160,16 @@ export function MessageComposer({ conversationId, onSend }: Props) {
       className="flex items-end gap-2 border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex gap-0.5">
+        {/* Any file (Paperclip) — max 9 MB, any type */}
+        <button
+          type="button"
+          onClick={() => anyFileRef.current?.click()}
+          disabled={uploading}
+          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 dark:hover:bg-slate-800"
+          title="Attach any file (max 9 MB)"
+        >
+          <Paperclip className="h-4.5 w-4.5" />
+        </button>
         {/* Image picker */}
         <button
           type="button"
@@ -201,6 +228,13 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         </button>
 
         {/* Hidden file inputs */}
+        <input
+          ref={anyFileRef}
+          type="file"
+          className="hidden"
+          accept="*/*"
+          onChange={handleFile}
+        />
         <input
           ref={fileRef}
           type="file"

@@ -81,6 +81,15 @@ export class MediaService {
     const isAudio = (ALLOWED_AUDIO_TYPES as readonly string[]).includes(data.mimeType);
     const isDoc = (ALLOWED_DOCUMENT_TYPES as readonly string[]).includes(data.mimeType);
 
+    // Generic attachments allow any MIME type under 9 MB
+    if (data.purpose === 'attachment') {
+      const MAX = 9 * 1024 * 1024;
+      if (data.sizeBytes <= 0 || data.sizeBytes > MAX) {
+        throw new BadRequestException(`Attachment must be between 1 and ${MAX} bytes (9 MB)`);
+      }
+      return; // no MIME restriction for general attachments
+    }
+
     if (!isImage && !isVideo && !isAudio && !isDoc) {
       throw new BadRequestException(`MIME type not allowed: ${data.mimeType}`);
     }

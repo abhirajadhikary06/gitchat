@@ -166,8 +166,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     try {
       if (body.scope === 'everyone') {
-        await this.messagesService.deleteForEveryone(body.messageId, userId);
-        // Broadcast to all members so they remove the message from their UI
+        // Delete from DB — if already deleted (REST path ran first), still broadcast
+        try {
+          await this.messagesService.deleteForEveryone(body.messageId, userId);
+        } catch {
+          // NotFoundException means REST already deleted it — still broadcast
+        }
         this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.MESSAGE_DELETED, {
           v: '1',
           type: ServerEvents.MESSAGE_DELETED,
