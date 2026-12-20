@@ -1,8 +1,27 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, FileText, CheckCheck, Trash2, Forward, GitPullRequest, CircleDot, GitBranch } from 'lucide-react';
+import {
+  Loader2,
+  FileText,
+  CheckCheck,
+  Trash2,
+  Forward,
+  GitPullRequest,
+  CircleDot,
+  GitBranch,
+  Smile,
+} from 'lucide-react';
 import { api } from '@/services/api';
 import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
+
+// Quick-pick strip shown on hover, matches WhatsApp defaults
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+// Full picker grid
+const ALL_REACTIONS = [
+  '👍', '👎', '❤️', '🔥', '🎉', '😂', '😮', '😢', '😡', '🙏',
+  '👏', '🤔', '💯', '✅', '🚀', '😎', '🤣', '😍', '🥳', '💪',
+  '😅', '🤦', '🙌', '😤', '💀', '👀', '🫡', '⭐', '💡', '🔑',
+];
 
 interface Message {
   id: string;
@@ -39,9 +58,284 @@ function formatDate(iso: string) {
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+// ─── Emoji Picker ─────────────────────────────────────────────────────────────
+
+interface EmojiPickerProps {
+  messageId: string;
+  conversationId: string;
+  currentUserId?: string;
+  existingReactions: any[];
+  isMine: boolean;
+  onClose: () => void;
+}
+
+function EmojiPicker({
+  messageId,
+  conversationId,
+  currentUserId,
+  existingReactions,
+  isMine,
+  onClose,
+}: EmojiPickerProps) {
+  const [showAll, setShowAll] = useState(false);
+  const queryClient = useQueryClient();
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [onClose]);
+
+  const myReactions = new Set(
+    (existingReactions || [])
+      .filter((r: any) => r.userId === currentUserId)
+      .map((r: any) => r.emoji),
+  );
+
+  const updateCache = (emoji: string, action: 'add' | 'remove') => {
+    queryClient.setQueryData(['messages', conversationId], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        items: old.items.map((m: any) => {
+          if (m.id !== messageId) return m;
+          const reactions: any[] = m.reactions || [];
+          if (action === 'add') {
+            if (reactions.some((r: any) => r.userId === currentUserId && r.emoji === emoji)) return m;
+            return { ...m, reactions: [...reactions, { emoji, userId: currentUserId, user: { id: currentUserId } }] };
+          } else {
+            return { ...m, reactions: reactions.filter((r: any) => !(r.userId === currentUserId && r.emoji === emoji)) };
+          }
+        }),
+      };
+    });
+  };
+
+  const handleEmoji = (emoji: string) => {
+    const socket = getSocket();
+    if (myReactions.has(emoji)) {
+      updateCache(emoji, 'remove');
+      socket.emit(ClientEvents.REACTION_REMOVE, { messageId, emoji, conversationId });
+    } else {
+      updateCache(emoji, 'add');
+      socket.emit(ClientEvents.REACTION_ADD, { messageId, emoji, conversationId });
+    }
+    onClose();
+  };
+
+  const emojisToShow = showAll ? ALL_REACTIONS : QUICK_REACTIONS;
+
+  return (
+    <div
+      ref={ref}
+      className={`absolute z-30 ${isMine ? 'right-0' : 'left-0'} bottom-full mb-1`}
+    >
+      <div className="rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+        <div className={`flex flex-wrap gap-0.5 ${showAll ? 'w-52' : ''}`}>
+          {emojisToShow.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => handleEmoji(emoji)}
+              className={`rounded-xl p-1.5 text-lg leading-none transition hover:scale-125 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                myReactions.has(emoji) ? 'bg-brand-100 dark:bg-brand-900/40' : ''
+              }`}
+            >
+              {emoji}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="rounded-xl px-2 py-1.5 text-xs text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            {showAll ? '↑' : '···'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Reaction bar shown below the bubble ──────────────────────────────────────
+
+function ReactionBar({
+  reactions,
+  currentUserId,
+  messageId,
+  conversationId,
+  isMine,
+}: {
+  reactions: any[];
+  currentUserId?: string;
+  messageId: string;
+  conversationId: string;
+  isMine: boolean;
+}) {
+  const queryClient = useQueryClient();
+
+  const grouped = reactions.reduce((acc: Record<string, { count: number; mine: boolean }>, r: any) => {
+    if (!acc[r.emoji]) acc[r.emoji] = { count: 0, mine: false };
+    acc[r.emoji].count++;
+    if (r.userId === currentUserId) acc[r.emoji].mine = true;
+    return acc;
+  }, {});
+
+  const toggle = (emoji: string, mine: boolean) => {
+    const socket = getSocket();
+    queryClient.setQueryData(['messages', conversationId], (old: any) => {
+      if (!old) return old;
+      return {
+        ...old,
+        items: old.items.map((m: any) => {
+          if (m.id !== messageId) return m;
+          const rs: any[] = m.reactions || [];
+          if (mine) {
+            return { ...m, reactions: rs.filter((r: any) => !(r.userId === currentUserId && r.emoji === emoji)) };
+          } else {
+            return { ...m, reactions: [...rs, { emoji, userId: currentUserId }] };
+          }
+        }),
+      };
+    });
+    if (mine) {
+      socket.emit(ClientEvents.REACTION_REMOVE, { messageId, emoji, conversationId });
+    } else {
+      socket.emit(ClientEvents.REACTION_ADD, { messageId, emoji, conversationId });
+    }
+  };
+
+  if (Object.keys(grouped).length === 0) return null;
+
+  return (
+    <div className={`mt-0.5 flex flex-wrap gap-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
+      {Object.entries(grouped).map(([emoji, { count, mine }]) => (
+        <button
+          key={emoji}
+          type="button"
+          onClick={() => toggle(emoji, mine)}
+          className={`flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs transition hover:scale-105 ${
+            mine
+              ? 'border-brand-400 bg-brand-100 text-brand-700 dark:border-brand-500 dark:bg-brand-900/50 dark:text-brand-300'
+              : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+          }`}
+        >
+          <span>{emoji}</span>
+          {count > 1 && <span className="font-medium">{count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Action button group (forward + delete + react) ───────────────────────────
+
+function MessageActions({
+  msg,
+  isMine,
+  currentUserId,
+  conversationId,
+  menuMsgId,
+  emojiMsgId,
+  setMenuMsgId,
+  setEmojiMsgId,
+  onForward,
+  onDeleteForMe,
+  onDeleteForEveryone,
+}: {
+  msg: Message;
+  isMine: boolean;
+  currentUserId?: string;
+  conversationId: string;
+  menuMsgId: string | null;
+  emojiMsgId: string | null;
+  setMenuMsgId: (id: string | null) => void;
+  setEmojiMsgId: (id: string | null) => void;
+  onForward: () => void;
+  onDeleteForMe: () => void;
+  onDeleteForEveryone: () => void;
+}) {
+  return (
+    <div className="relative flex shrink-0 items-center gap-0.5 self-center">
+      <button
+        type="button"
+        onClick={onForward}
+        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-brand-600 group-hover:opacity-100 dark:hover:bg-slate-800"
+        title="Forward message"
+      >
+        <Forward className="h-3.5 w-3.5" />
+      </button>
+
+      {/* Emoji react button */}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setEmojiMsgId(emojiMsgId === msg.id ? null : msg.id)}
+          className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-amber-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+          title="React"
+        >
+          <Smile className="h-3.5 w-3.5" />
+        </button>
+        {emojiMsgId === msg.id && (
+          <EmojiPicker
+            messageId={msg.id}
+            conversationId={conversationId}
+            currentUserId={currentUserId}
+            existingReactions={msg.reactions || []}
+            isMine={isMine}
+            onClose={() => setEmojiMsgId(null)}
+          />
+        )}
+      </div>
+
+      {/* Delete menu */}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
+          className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+          title="Message options"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+        {menuMsgId === msg.id && (
+          <>
+            <div className="fixed inset-0 z-10" onClick={() => setMenuMsgId(null)} />
+            <div className={`absolute bottom-full z-20 mb-1 w-44 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900 ${isMine ? 'right-0' : 'left-0'}`}>
+              <button
+                type="button"
+                onClick={onDeleteForMe}
+                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Delete for me
+              </button>
+              {isMine && (
+                <button
+                  type="button"
+                  onClick={onDeleteForEveryone}
+                  className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Delete for everyone
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main component ───────────────────────────────────────────────────────────
+
 export function MessageList({ messages, currentUserId, conversationId }: Props) {
   const queryClient = useQueryClient();
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
+  const [emojiMsgId, setEmojiMsgId] = useState<string | null>(null);
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const conversations = (queryClient.getQueryData(['conversations']) as any[]) || [];
 
@@ -62,7 +356,6 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
     setForwardMsg(null);
   };
 
-  /** Remove a message from the local React Query cache */
   const removeFromCache = (messageId: string) => {
     if (!conversationId) return;
     queryClient.setQueryData(['messages', conversationId], (old: any) => {
@@ -76,35 +369,81 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
     try {
       await api.deleteMessage(messageId, 'me');
       removeFromCache(messageId);
-    } catch {
-      // silently ignore — message will reappear on next fetch which is correct
-    }
+    } catch { /* ignore */ }
   };
 
   const handleDeleteForEveryone = async (messageId: string) => {
     setMenuMsgId(null);
     try {
       await api.deleteMessage(messageId, 'everyone');
-      // Remove from local cache immediately; the socket event handles other clients
       removeFromCache(messageId);
-    } catch {
-      // ignore
-    }
+    } catch { /* ignore */ }
   };
 
-  // Listen for MESSAGE_DELETED socket events (triggered by other clients or our own "everyone" deletes)
+  // Real-time: message deleted
   useEffect(() => {
+    if (!conversationId) return;
     const socket = getSocket();
     const handler = (event: any) => {
       const { messageId, conversationId: convId } = event?.payload ?? {};
-      if (convId === conversationId && messageId) {
-        removeFromCache(messageId);
-      }
+      if (convId === conversationId && messageId) removeFromCache(messageId);
     };
     socket.on(ServerEvents.MESSAGE_DELETED, handler);
     return () => { socket.off(ServerEvents.MESSAGE_DELETED, handler); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
+
+  // Real-time: reactions
+  useEffect(() => {
+    if (!conversationId) return;
+    const socket = getSocket();
+
+    const onAdded = (event: any) => {
+      const r = event?.payload ?? event;
+      if (!r?.messageId) return;
+      queryClient.setQueryData(['messages', conversationId], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          items: old.items.map((m: any) => {
+            if (m.id !== r.messageId) return m;
+            const existing: any[] = m.reactions || [];
+            if (existing.some((e: any) => e.userId === r.userId && e.emoji === r.emoji)) return m;
+            return { ...m, reactions: [...existing, r] };
+          }),
+        };
+      });
+    };
+
+    const onRemoved = (event: any) => {
+      const r = event?.payload ?? event;
+      if (!r?.messageId) return;
+      queryClient.setQueryData(['messages', conversationId], (old: any) => {
+        if (!old) return old;
+        return {
+          ...old,
+          items: old.items.map((m: any) => {
+            if (m.id !== r.messageId) return m;
+            return {
+              ...m,
+              reactions: (m.reactions || []).filter(
+                (e: any) => !(e.userId === r.userId && e.emoji === r.emoji),
+              ),
+            };
+          }),
+        };
+      });
+    };
+
+    socket.on(ServerEvents.REACTION_ADDED, onAdded);
+    socket.on(ServerEvents.REACTION_REMOVED, onRemoved);
+    return () => {
+      socket.off(ServerEvents.REACTION_ADDED, onAdded);
+      socket.off(ServerEvents.REACTION_REMOVED, onRemoved);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
+
   const grouped = useMemo(() => {
     const groups: { date: string; messages: Message[] }[] = [];
     let currentDate = '';
@@ -146,152 +485,101 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                   key={msg.id}
                   className={`group relative flex items-start gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
-                  {/* Action buttons — left of bubble for received, right for sent */}
-                  {!msg.pending && !isMine && (
-                    <div className="relative flex shrink-0 items-center gap-0.5 self-center">
-                      <button
-                        type="button"
-                        onClick={() => setForwardMsg(msg)}
-                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-brand-600 group-hover:opacity-100 dark:hover:bg-slate-800"
-                        title="Forward message"
-                      >
-                        <Forward className="h-3.5 w-3.5" />
-                      </button>
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
-                          className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
-                          title="Message options"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                        {menuMsgId === msg.id && (
-                          <>
-                            <div className="fixed inset-0 z-10" onClick={() => setMenuMsgId(null)} />
-                            <div className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteForMe(msg.id)}
-                                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                Delete for me
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                  {/* Action buttons — LEFT of bubble for received messages */}
+                  {!msg.pending && !isMine && conversationId && (
+                    <MessageActions
+                      msg={msg}
+                      isMine={false}
+                      currentUserId={currentUserId}
+                      conversationId={conversationId}
+                      menuMsgId={menuMsgId}
+                      emojiMsgId={emojiMsgId}
+                      setMenuMsgId={setMenuMsgId}
+                      setEmojiMsgId={setEmojiMsgId}
+                      onForward={() => setForwardMsg(msg)}
+                      onDeleteForMe={() => handleDeleteForMe(msg.id)}
+                      onDeleteForEveryone={() => handleDeleteForEveryone(msg.id)}
+                    />
                   )}
-                  <div
-                    className={`max-w-[75%] sm:max-w-[420px] rounded-2xl px-3.5 py-2 ${
-                      isMine
-                        ? 'rounded-br-md bg-brand-600 text-white'
-                        : 'rounded-bl-md bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
-                    }`}
-                  >
-                    {!isMine && (
-                      <p className="mb-0.5 text-xs font-semibold opacity-70">
-                        {msg.sender.displayName}
-                      </p>
-                    )}
-                    {msg.type === 'location' && msg.content ? (
-                      <LocationBubble content={msg.content} isMine={isMine} />
-                    ) : (
-                      <>
-                        <p className="whitespace-pre-wrap break-words text-sm">{msg.content}</p>
-                        {msg.content && <GitHubLinkCard content={msg.content} isMine={isMine} />}
-                      </>
-                    )}
-                    {msg.attachments && msg.attachments.length > 0 && (
-                      <div className="mt-1.5 space-y-1.5">
-                        {msg.attachments.map((a: any) => (
-                          <AttachmentPreview key={a.id || a.storageKey} attachment={a} isMine={isMine} />
-                        ))}
-                      </div>
-                    )}
+
+                  {/* Message bubble + reaction bar */}
+                  <div className="flex flex-col">
                     <div
-                      className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
-                        isMine ? 'text-brand-100' : 'text-slate-400'
+                      className={`max-w-[75%] sm:max-w-[420px] rounded-2xl px-3.5 py-2 ${
+                        isMine
+                          ? 'rounded-br-md bg-brand-600 text-white'
+                          : 'rounded-bl-md bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
                       }`}
                     >
-                      <span>{formatTime(msg.createdAt)}</span>
-                      {msg.editedAt && <span>· edited</span>}
-                      {msg.pending ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : isMine ? (
-                        <CheckCheck
-                          className={`h-3.5 w-3.5 ${
-                            msg.receipts?.some(
-                              (r: any) => r.userId !== currentUserId && r.readAt,
-                            )
-                              ? 'text-emerald-300'
-                              : 'text-brand-200'
-                          }`}
-                        />
-                      ) : null}
-                    </div>
-                    {msg.reactions && msg.reactions.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {Object.entries(
-                          msg.reactions.reduce((acc: Record<string, number>, r: any) => {
-                            acc[r.emoji] = (acc[r.emoji] || 0) + 1;
-                            return acc;
-                          }, {}),
-                        ).map(([emoji, count]) => (
-                          <span
-                            key={emoji}
-                            className="rounded-full bg-white/20 px-1.5 py-0.5 text-xs dark:bg-black/20"
-                          >
-                            {emoji} {count as number}
-                          </span>
-                        ))}
+                      {!isMine && (
+                        <p className="mb-0.5 text-xs font-semibold opacity-70">
+                          {msg.sender.displayName}
+                        </p>
+                      )}
+                      {msg.type === 'location' && msg.content ? (
+                        <LocationBubble content={msg.content} isMine={isMine} />
+                      ) : (
+                        <>
+                          <p className="whitespace-pre-wrap break-words text-sm">{msg.content}</p>
+                          {msg.content && <GitHubLinkCard content={msg.content} isMine={isMine} />}
+                        </>
+                      )}
+                      {msg.attachments && msg.attachments.length > 0 && (
+                        <div className="mt-1.5 space-y-1.5">
+                          {msg.attachments.map((a: any) => (
+                            <AttachmentPreview key={a.id || a.storageKey} attachment={a} isMine={isMine} />
+                          ))}
+                        </div>
+                      )}
+                      <div
+                        className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
+                          isMine ? 'text-brand-100' : 'text-slate-400'
+                        }`}
+                      >
+                        <span>{formatTime(msg.createdAt)}</span>
+                        {msg.editedAt && <span>· edited</span>}
+                        {msg.pending ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : isMine ? (
+                          <CheckCheck
+                            className={`h-3.5 w-3.5 ${
+                              msg.receipts?.some(
+                                (r: any) => r.userId !== currentUserId && r.at,
+                              )
+                                ? 'text-emerald-300'
+                                : 'text-brand-200'
+                            }`}
+                          />
+                        ) : null}
                       </div>
+                    </div>
+                    {/* Reaction bar lives outside the bubble */}
+                    {msg.reactions && msg.reactions.length > 0 && conversationId && (
+                      <ReactionBar
+                        reactions={msg.reactions}
+                        currentUserId={currentUserId}
+                        messageId={msg.id}
+                        conversationId={conversationId}
+                        isMine={isMine}
+                      />
                     )}
                   </div>
-                  {/* Action buttons — right of bubble for sender's own messages */}
-                  {!msg.pending && isMine && (
-                    <div className="relative flex shrink-0 items-center gap-0.5 self-center">
-                      <button
-                        type="button"
-                        onClick={() => setForwardMsg(msg)}
-                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-brand-600 group-hover:opacity-100 dark:hover:bg-slate-800"
-                        title="Forward message"
-                      >
-                        <Forward className="h-3.5 w-3.5" />
-                      </button>
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
-                          className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
-                          title="Message options"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                        {menuMsgId === msg.id && (
-                          <>
-                            <div className="fixed inset-0 z-10" onClick={() => setMenuMsgId(null)} />
-                            <div className="absolute bottom-full left-1/2 z-20 mb-1 w-44 -translate-x-1/2 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteForMe(msg.id)}
-                                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                Delete for me
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteForEveryone(msg.id)}
-                                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                              >
-                                Delete for everyone
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
+
+                  {/* Action buttons — RIGHT of bubble for own messages */}
+                  {!msg.pending && isMine && conversationId && (
+                    <MessageActions
+                      msg={msg}
+                      isMine={true}
+                      currentUserId={currentUserId}
+                      conversationId={conversationId}
+                      menuMsgId={menuMsgId}
+                      emojiMsgId={emojiMsgId}
+                      setMenuMsgId={setMenuMsgId}
+                      setEmojiMsgId={setEmojiMsgId}
+                      onForward={() => setForwardMsg(msg)}
+                      onDeleteForMe={() => handleDeleteForMe(msg.id)}
+                      onDeleteForEveryone={() => handleDeleteForEveryone(msg.id)}
+                    />
                   )}
                 </div>
               );
@@ -299,6 +587,8 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
           </div>
         </div>
       ))}
+
+      {/* Forward dialog */}
       {forwardMsg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-slate-900">
@@ -311,7 +601,9 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                   onClick={() => handleForwardTo(c.id)}
                   className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  {c.name || c.members?.map((m: any) => m.user?.displayName).filter(Boolean).join(', ') || 'Conversation'}
+                  {c.name ||
+                    c.members?.map((m: any) => m.user?.displayName).filter(Boolean).join(', ') ||
+                    'Conversation'}
                 </button>
               ))}
             </div>
@@ -328,6 +620,8 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
     </div>
   );
 }
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
 
 function LocationBubble({ content, isMine }: { content: string; isMine: boolean }) {
   try {
@@ -375,11 +669,18 @@ function AttachmentPreview({ attachment, isMine }: { attachment: any; isMine: bo
   }
 
   if (mime.startsWith('video/')) {
-    return <video src={url} controls className="max-h-64 w-full rounded-lg" />;
+    return (
+      <video src={url} controls className="max-h-64 w-full rounded-lg" preload="metadata" />
+    );
   }
 
   if (mime.startsWith('audio/')) {
-    return <audio src={url} controls className="w-full min-w-[220px] max-w-[280px]" />;
+    return (
+      <div className={`rounded-xl p-2 ${isMine ? 'bg-brand-700/40' : 'bg-slate-200 dark:bg-slate-700'}`}>
+        <p className="mb-1 truncate text-xs opacity-75">{attachment.fileName}</p>
+        <audio src={url} controls className="h-8 w-full min-w-[200px]" preload="metadata" />
+      </div>
+    );
   }
 
   return (
