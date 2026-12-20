@@ -33,13 +33,13 @@ describe('MediaService', () => {
     expect(res.storageKey).toBe('attachments/u1/uuid.png');
   });
 
-  it('rejects disallowed MIME types', async () => {
+  it('rejects disallowed MIME types for avatars', async () => {
     await expect(
       service.requestUpload('u1', {
         fileName: 'malware.exe',
         mimeType: 'application/x-msdownload',
         sizeBytes: 1024,
-        purpose: 'attachment',
+        purpose: 'avatar',
       }),
     ).rejects.toThrow(BadRequestException);
   });
