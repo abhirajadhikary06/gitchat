@@ -5,6 +5,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
+import { callSounds } from '@/utils/callSounds';
 
 interface Props {
   conversation: any;
@@ -29,16 +30,27 @@ export function ConversationHeader({ conversation }: Props) {
       setActiveCall((current) => {
         if (!current) return null;
         if (p?.callId && p.callId !== current.id) return current; // different call
+        callSounds.stop();
         streamRef.current?.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         return null;
       });
     };
 
+    const onAnswer = (event: any) => {
+      const p = event?.payload ?? event;
+      if (p?.type === 'answer') {
+        callSounds.stop();
+      }
+    };
+
     socket.on(ServerEvents.CALL_ENDED, onCallEnded);
+    socket.on(ServerEvents.CALL_SIGNAL, onAnswer);
 
     return () => {
+      callSounds.stop();
       socket.off(ServerEvents.CALL_ENDED, onCallEnded);
+      socket.off(ServerEvents.CALL_SIGNAL, onAnswer);
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
@@ -72,6 +84,7 @@ export function ConversationHeader({ conversation }: Props) {
       streamRef.current = stream;
       const call = (await api.initiateCall(conversation.id)) as { id: string };
       setActiveCall({ id: call?.id || 'local', video, startedAt: Date.now() });
+      callSounds.startRingback();
       setTimeout(() => {
         if (videoRef.current) videoRef.current.srcObject = stream;
       }, 50);
@@ -88,6 +101,7 @@ export function ConversationHeader({ conversation }: Props) {
 
   const endCall = () => {
     if (!activeCall) return;
+    callSounds.stop();
     const durationSeconds = Math.round((Date.now() - activeCall.startedAt) / 1000);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
