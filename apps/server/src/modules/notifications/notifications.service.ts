@@ -18,7 +18,7 @@ export class NotificationsService {
         type: data.type,
         title: data.title,
         body: data.body,
-        data: data.data ?? undefined,
+        data: data.data as any,
       },
     });
   }

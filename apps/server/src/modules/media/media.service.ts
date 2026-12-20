@@ -3,10 +3,12 @@ import { StorageService } from '../../infrastructure/storage/storage.service';
 import {
   MAX_IMAGE_SIZE,
   MAX_VIDEO_SIZE,
+  MAX_AUDIO_SIZE,
   MAX_DOCUMENT_SIZE,
   MAX_AVATAR_SIZE,
   ALLOWED_IMAGE_TYPES,
   ALLOWED_VIDEO_TYPES,
+  ALLOWED_AUDIO_TYPES,
   ALLOWED_DOCUMENT_TYPES,
 } from '@gitchat/shared';
 
@@ -76,9 +78,10 @@ export class MediaService {
 
     const isImage = (ALLOWED_IMAGE_TYPES as readonly string[]).includes(data.mimeType);
     const isVideo = (ALLOWED_VIDEO_TYPES as readonly string[]).includes(data.mimeType);
+    const isAudio = (ALLOWED_AUDIO_TYPES as readonly string[]).includes(data.mimeType);
     const isDoc = (ALLOWED_DOCUMENT_TYPES as readonly string[]).includes(data.mimeType);
 
-    if (!isImage && !isVideo && !isDoc) {
+    if (!isImage && !isVideo && !isAudio && !isDoc) {
       throw new BadRequestException(`MIME type not allowed: ${data.mimeType}`);
     }
 
@@ -86,6 +89,7 @@ export class MediaService {
     if (data.purpose === 'avatar') maxSize = MAX_AVATAR_SIZE;
     else if (isImage) maxSize = MAX_IMAGE_SIZE;
     else if (isVideo) maxSize = MAX_VIDEO_SIZE;
+    else if (isAudio) maxSize = MAX_AUDIO_SIZE;
 
     if (data.sizeBytes <= 0 || data.sizeBytes > maxSize) {
       throw new BadRequestException(

@@ -1,6 +1,10 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Phone, Video, MoreVertical } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
+import { useChatStore } from '@/stores/chatStore';
+import { getSocket, ClientEvents } from '@/services/socket';
 
 interface Props {
   conversation: any;
@@ -8,6 +12,9 @@ interface Props {
 
 export function ConversationHeader({ conversation }: Props) {
   const user = useAuthStore((s) => s.user);
+  const setActiveConversation = useChatStore((s) => s.setActiveConversation);
+  const queryClient = useQueryClient();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (!conversation) {
     return (
@@ -32,12 +39,40 @@ export function ConversationHeader({ conversation }: Props) {
         ? `@${otherMembers[0].user.identities[0].username}`
         : '';
 
-  const startCall = async () => {
+  const startCall = async (video = false) => {
     try {
-      await api.initiateCall(conversation.id);
+      const call = (await api.initiateCall(conversation.id)) as { id: string };
+      getSocket().emit(ClientEvents.CALL_SIGNAL, {
+        conversationId: conversation.id,
+        callId: call?.id,
+        type: 'offer',
+        video,
+      });
     } catch (err) {
       console.error('Call failed', err);
     }
+  };
+
+  const handleClearChat = () => {
+    queryClient.setQueryData(['messages', conversation.id], {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    });
+    setMenuOpen(false);
+  };
+
+  const handleDeleteChat = () => {
+    queryClient.setQueryData(['messages', conversation.id], {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    });
+    queryClient.setQueryData(['conversations'], (old: any) =>
+      Array.isArray(old) ? old.filter((c: any) => c.id !== conversation.id) : old,
+    );
+    setActiveConversation(null);
+    setMenuOpen(false);
   };
 
   return (
@@ -55,19 +90,46 @@ export function ConversationHeader({ conversation }: Props) {
       </div>
       <div className="flex items-center gap-1">
         <button
-          onClick={startCall}
+          onClick={() => startCall(false)}
           className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
           title="Voice call"
         >
           <Phone className="h-5 w-5" />
         </button>
         <button
-          onClick={startCall}
+          onClick={() => startCall(true)}
           className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
           title="Video call"
         >
           <Video className="h-5 w-5" />
         </button>
+        <div className="relative">
+          <button
+            onClick={() => setMenuOpen((o) => !o)}
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+            title="More options"
+          >
+            <MoreVertical className="h-5 w-5" />
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-10 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={handleClearChat}
+                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Clear chat
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteChat}
+                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Delete chat
+              </button>
+            </div>
+          )}
+        </div>
         <button className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">
           <MoreVertical className="h-5 w-5" />
         </button>

@@ -18,8 +18,8 @@ export class DiscoveryService {
     const q = query.trim();
     if (!q) return { items: [], nextCursor: null, hasMore: false };
 
-    // Cache key
-    const cacheKey = `cache:search:${q.toLowerCase()}:${opts.cursor || ''}:${limit}`;
+    // Cache key (scoped per caller so excludeUserId doesn't poison other users' results)
+    const cacheKey = `cache:search:${opts.excludeUserId || ''}:${q.toLowerCase()}:${opts.cursor || ''}:${limit}`;
     if (this.redis.isConnected) {
       const cached = await this.redis.get(cacheKey);
       if (cached) return JSON.parse(cached);
@@ -99,7 +99,7 @@ export class DiscoveryService {
       hasMore: items.length === limit,
     };
 
-    if (this.redis.isConnected) {
+    if (this.redis.isConnected && items.length > 0) {
       await this.redis.setWithTtl(cacheKey, JSON.stringify(result), 30);
     }
 

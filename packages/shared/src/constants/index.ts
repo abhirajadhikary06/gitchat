@@ -16,6 +16,7 @@ export const MAX_PAGE_SIZE = 100;
 /** File upload limits (bytes) */
 export const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
 export const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB
+export const MAX_AUDIO_SIZE = 25 * 1024 * 1024; // 25 MB
 export const MAX_DOCUMENT_SIZE = 25 * 1024 * 1024; // 25 MB
 export const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MB
 
@@ -31,6 +32,15 @@ export const ALLOWED_VIDEO_TYPES = [
   'video/mp4',
   'video/webm',
   'video/quicktime',
+] as const;
+
+export const ALLOWED_AUDIO_TYPES = [
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
 ] as const;
 
 export const ALLOWED_DOCUMENT_TYPES = [

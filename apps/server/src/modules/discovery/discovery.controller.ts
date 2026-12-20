@@ -3,7 +3,7 @@ import { DiscoveryService } from './discovery.service';
 import { SessionGuard } from '../../common/guards/session.guard';
 import { CurrentUser, AuthUser } from '../../common/decorators/current-user.decorator';
 
-@Controller('users')
+@Controller('discovery')
 export class DiscoveryController {
   constructor(private readonly discoveryService: DiscoveryService) {}
 

@@ -36,11 +36,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
+      const isTls = redisUrl.startsWith('rediss://');
       this.client = new Redis(redisUrl, {
         maxRetriesPerRequest: 3,
         enableReadyCheck: true,
         lazyConnect: true,
-        tls: redisUrl.startsWith('rediss://') ? {} : undefined,
+        tls: isTls ? { servername: new URL(redisUrl).hostname } : undefined,
       });
 
       this.client.on('error', (err) => {

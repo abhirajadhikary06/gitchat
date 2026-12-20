@@ -84,7 +84,9 @@ export function MessageComposer({ conversationId, onSend }: Props) {
           ? 'image'
           : file.type.startsWith('video/')
             ? 'video'
-            : 'document',
+            : file.type.startsWith('audio/')
+              ? 'audio'
+              : 'document',
         idempotencyKey: crypto.randomUUID(),
         attachments: [
           {

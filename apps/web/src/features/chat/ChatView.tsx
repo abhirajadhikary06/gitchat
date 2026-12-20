@@ -87,30 +87,52 @@ export function ChatView({ conversationId }: Props) {
 
   const handleSend = useCallback(
     async (content: string) => {
-      if (!content.trim()) return;
+      const trimmed = content.trim();
+      if (!trimmed || !user) return;
       const idempotencyKey = crypto.randomUUID();
       const socket = getSocket();
 
-      // Optimistic via socket (server persists then broadcasts)
+      const optimisticMsg = {
+        id: idempotencyKey,
+        content: trimmed,
+        type: 'text',
+        senderId: user.id,
+        sender: { id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl },
+        createdAt: new Date().toISOString(),
+        pending: true,
+      };
+
+      queryClient.setQueryData(['messages', conversationId], (old: any) => {
+        if (!old) return { items: [optimisticMsg], nextCursor: null, hasMore: false };
+        return { ...old, items: [...(old.items || []), optimisticMsg] };
+      });
+
       socket.emit(
         ClientEvents.MESSAGE_SEND,
         {
           conversationId,
-          content: content.trim(),
+          content: trimmed,
           type: 'text',
           idempotencyKey,
         },
         (ack: any) => {
+          queryClient.setQueryData(['messages', conversationId], (old: any) => {
+            if (!old) return old;
+            return {
+              ...old,
+              items: (old.items || []).filter((m: any) => m.id !== idempotencyKey),
+            };
+          });
           if (ack?.error) {
             console.error('Send failed:', ack.error);
           }
         },
       );
     },
-    [conversationId],
+    [conversationId, user, queryClient],
   );
 
-  const typingUserIds = useChatStore((s) => s.typingUsers[conversationId] || []);
+  const typingUserIds = useChatStore((s) => s.typingUsers[conversationId]) ?? [];
   const typingNames = (conversation?.members || [])
     .filter((m: any) => typingUserIds.includes(m.userId) && m.userId !== user?.id)
     .map((m: any) => m.user.displayName);

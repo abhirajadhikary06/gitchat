@@ -1,4 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2, FileText, CheckCheck, Trash2 } from 'lucide-react';
+import { api } from '@/services/api';
+import { getSocket, ClientEvents } from '@/services/socket';
 
 interface Message {
   id: string;
@@ -11,11 +15,14 @@ interface Message {
   reactions?: any[];
   replyTo?: any;
   attachments?: any[];
+  pending?: boolean;
+  receipts?: any[];
 }
 
 interface Props {
   messages: Message[];
   currentUserId?: string;
+  conversationId?: string;
 }
 
 function formatTime(iso: string) {
@@ -32,7 +39,26 @@ function formatDate(iso: string) {
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-export function MessageList({ messages, currentUserId }: Props) {
+export function MessageList({ messages, currentUserId, conversationId }: Props) {
+  const queryClient = useQueryClient();
+  const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
+
+  const handleDeleteForMe = (messageId: string) => {
+    if (conversationId) {
+      queryClient.setQueryData(['messages', conversationId], (old: any) => {
+        if (!old) return old;
+        return { ...old, items: (old.items || []).filter((m: any) => m.id !== messageId) };
+      });
+    }
+    setMenuMsgId(null);
+  };
+
+  const handleDeleteForEveryone = (messageId: string) => {
+    if (conversationId) {
+      getSocket().emit(ClientEvents.MESSAGE_DELETE, { conversationId, messageId });
+    }
+    setMenuMsgId(null);
+  };
   const grouped = useMemo(() => {
     const groups: { date: string; messages: Message[] }[] = [];
     let currentDate = '';
@@ -72,10 +98,40 @@ export function MessageList({ messages, currentUserId }: Props) {
               return (
                 <div
                   key={msg.id}
-                  className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                  className={`group relative flex items-center gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
+                  {isMine && !msg.pending && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
+                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+                        title="Delete message"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      {menuMsgId === msg.id && (
+                        <div className="absolute right-0 top-6 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteForMe(msg.id)}
+                            className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                          >
+                            Delete for me
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteForEveryone(msg.id)}
+                            className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            Delete for everyone
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div
-                    className={`max-w-[70%] rounded-2xl px-4 py-2 ${
+                    className={`max-w-[75%] sm:max-w-[420px] rounded-2xl px-3.5 py-2 ${
                       isMine
                         ? 'rounded-br-md bg-brand-600 text-white'
                         : 'rounded-bl-md bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
@@ -92,21 +148,32 @@ export function MessageList({ messages, currentUserId }: Props) {
                       <p className="whitespace-pre-wrap break-words text-sm">{msg.content}</p>
                     )}
                     {msg.attachments && msg.attachments.length > 0 && (
-                      <div className="mt-1 space-y-1">
+                      <div className="mt-1.5 space-y-1.5">
                         {msg.attachments.map((a: any) => (
-                          <div key={a.id} className="text-xs opacity-80">
-                            📎 {a.fileName}
-                          </div>
+                          <AttachmentPreview key={a.id || a.storageKey} attachment={a} isMine={isMine} />
                         ))}
                       </div>
                     )}
                     <div
-                      className={`mt-1 flex items-center gap-1 text-[10px] ${
+                      className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
                         isMine ? 'text-brand-100' : 'text-slate-400'
                       }`}
                     >
                       <span>{formatTime(msg.createdAt)}</span>
                       {msg.editedAt && <span>· edited</span>}
+                      {msg.pending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : isMine ? (
+                        <CheckCheck
+                          className={`h-3.5 w-3.5 ${
+                            msg.receipts?.some(
+                              (r: any) => r.userId !== currentUserId && r.readAt,
+                            )
+                              ? 'text-emerald-300'
+                              : 'text-brand-200'
+                          }`}
+                        />
+                      ) : null}
                     </div>
                     {msg.reactions && msg.reactions.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -153,4 +220,55 @@ function LocationBubble({ content, isMine }: { content: string; isMine: boolean 
   } catch {
     return <p className="text-sm">{content}</p>;
   }
+}
+
+function AttachmentPreview({ attachment, isMine }: { attachment: any; isMine: boolean }) {
+  const { data } = useQuery({
+    queryKey: ['download-url', attachment.storageKey],
+    queryFn: () => api.getDownloadUrl(attachment.storageKey),
+    enabled: Boolean(attachment.storageKey),
+    staleTime: 50 * 60 * 1000,
+  });
+
+  const url = data?.url;
+  const mime = attachment.mimeType || '';
+
+  if (!url) {
+    return <div className="text-xs opacity-75">Loading {attachment.fileName}…</div>;
+  }
+
+  if (mime.startsWith('image/')) {
+    return (
+      <img
+        src={url}
+        alt={attachment.fileName}
+        className="max-h-64 w-full cursor-pointer rounded-lg object-cover"
+        onClick={() => window.open(url, '_blank')}
+      />
+    );
+  }
+
+  if (mime.startsWith('video/')) {
+    return <video src={url} controls className="max-h-64 w-full rounded-lg" />;
+  }
+
+  if (mime.startsWith('audio/')) {
+    return <audio src={url} controls className="w-full min-w-[220px] max-w-[280px]" />;
+  }
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs underline ${
+        isMine
+          ? 'border-brand-400/40 bg-brand-700/40 text-white'
+          : 'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+      }`}
+    >
+      <FileText className="h-4 w-4 shrink-0" />
+      <span className="truncate">{attachment.fileName}</span>
+    </a>
+  );
 }

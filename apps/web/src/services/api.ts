@@ -24,7 +24,7 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
 
   // Discovery
-  searchUsers: (q: string) => request<{ items: any[] }>(`/users/search?q=${encodeURIComponent(q)}`),
+  searchUsers: (q: string) => request<{ items: any[] }>(`/discovery/search?q=${encodeURIComponent(q)}`),
 
   // Users
   getUser: (id: string) => request<any>(`/users/${id}`),
