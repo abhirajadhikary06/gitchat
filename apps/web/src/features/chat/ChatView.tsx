@@ -157,7 +157,7 @@ export function ChatView({ conversationId }: Props) {
   return (
     <div className="flex h-full flex-col">
       <ConversationHeader conversation={conversation} />
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div className="bg-gitchat-doodle flex-1 overflow-y-auto px-4 py-4">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             Loading messages…
