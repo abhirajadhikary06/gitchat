@@ -241,9 +241,13 @@ function AuthenticatedApp() {
       {activeConversationId ? (
         <ChatView conversationId={activeConversationId} />
       ) : (
-        <div className="flex h-full flex-col items-center justify-center bg-[#060608] text-slate-400">
-          <img src="/favicon.svg" alt="gitchat" className="mb-4 h-16 w-16 rounded-2xl shadow-lg shadow-orange-500/20" />
-          <p className="text-lg font-semibold text-white">
+        <div className="flex h-full flex-col items-center justify-center bg-black text-zinc-400">
+          <img
+            src="/logo.png"
+            alt="gitchat"
+            className="mb-4 h-20 w-20 rounded-2xl shadow-[0_0_50px_rgba(249,115,22,0.35)]"
+          />
+          <p className="text-xl font-bold tracking-tight text-white">
             Welcome to gitchat
           </p>
           <p className="mt-1 text-sm">

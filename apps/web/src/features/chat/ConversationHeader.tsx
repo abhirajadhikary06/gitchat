@@ -45,8 +45,8 @@ export function ConversationHeader({ conversation }: Props) {
 
   if (!conversation) {
     return (
-      <div className="flex h-14 items-center border-b border-slate-200 px-4 dark:border-slate-800">
-        <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+      <div className="flex h-14 items-center border-b border-white/[0.08] bg-[#0a0a0d] px-4">
+        <div className="h-4 w-32 animate-pulse rounded bg-white/10" />
       </div>
     );
   }
@@ -131,29 +131,29 @@ export function ConversationHeader({ conversation }: Props) {
   };
 
   return (
-    <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
+    <div className="flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0a0a0d]/95 px-4 backdrop-blur">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-brand-900 dark:text-brand-300">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-sm font-bold text-white shadow-md shadow-orange-500/20">
           {title.charAt(0).toUpperCase()}
         </div>
         <div>
-          <h2 className="text-sm font-semibold leading-tight">{title}</h2>
+          <h2 className="text-sm font-semibold leading-tight text-white">{title}</h2>
           {subtitle && (
-            <p className="text-xs text-slate-400">{subtitle}</p>
+            <p className="text-xs text-zinc-400">{subtitle}</p>
           )}
         </div>
       </div>
       <div className="flex items-center gap-1">
         <button
           onClick={() => startCall(false)}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C]"
           title="Voice call"
         >
           <Phone className="h-5 w-5" />
         </button>
         <button
           onClick={() => startCall(true)}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C]"
           title="Video call"
         >
           <Video className="h-5 w-5" />
@@ -161,24 +161,24 @@ export function ConversationHeader({ conversation }: Props) {
         <div className="relative">
           <button
             onClick={() => setMenuOpen((o) => !o)}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+            className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-white"
             title="More options"
           >
             <MoreVertical className="h-5 w-5" />
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-10 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+            <div className="absolute right-0 top-10 z-20 w-40 rounded-xl border border-white/10 bg-[#141417] py-1 text-xs shadow-2xl">
               <button
                 type="button"
                 onClick={handleClearChat}
-                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="block w-full px-3 py-2 text-left text-zinc-200 hover:bg-white/[0.06]"
               >
                 Clear chat
               </button>
               <button
                 type="button"
                 onClick={handleDeleteChat}
-                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="block w-full px-3 py-2 text-left text-red-400 hover:bg-red-500/10"
               >
                 Delete chat
               </button>

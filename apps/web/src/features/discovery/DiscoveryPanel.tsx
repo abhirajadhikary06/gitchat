@@ -41,45 +41,45 @@ export function DiscoveryPanel() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-slate-200 p-3 dark:border-slate-800">
+      <div className="border-b border-white/[0.08] p-3">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search developers…"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-800"
+            className="w-full rounded-xl border border-white/10 bg-[#141417] py-2 pl-9 pr-3 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]"
           />
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 space-y-1 overflow-y-auto p-2">
         {loading && (
-          <p className="p-4 text-center text-xs text-slate-400">Searching…</p>
+          <p className="p-4 text-center text-xs text-zinc-500">Searching…</p>
         )}
         {!loading && query && results.length === 0 && (
-          <p className="p-4 text-center text-xs text-slate-400">No developers found</p>
+          <p className="p-4 text-center text-xs text-zinc-500">No developers found</p>
         )}
         {results.map((user) => (
           <div
             key={user.id}
-            className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800"
+            className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-[#141417] px-3 py-2.5 transition hover:border-orange-500/30"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 dark:bg-brand-900 dark:text-brand-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-sm font-bold text-white">
               {(user.displayName || '?').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{user.displayName}</p>
-              <p className="truncate text-xs text-slate-400">
+              <p className="truncate text-sm font-semibold text-white">{user.displayName}</p>
+              <p className="truncate text-xs text-zinc-400">
                 {user.identities?.map((i: any) => `@${i.username}`).join(' · ')}
                 {user.matchType === 'exact' && (
-                  <span className="ml-1 text-emerald-500">· exact</span>
+                  <span className="ml-1 text-emerald-400">· exact</span>
                 )}
               </p>
             </div>
             <button
               onClick={() => startChat(user.id)}
-              className="rounded-lg p-2 text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-950"
+              className="rounded-xl bg-[#F97316]/15 p-2 text-[#FB923C] transition hover:bg-[#F97316] hover:text-white"
               title="Message"
             >
               <MessageSquare className="h-4 w-4" />

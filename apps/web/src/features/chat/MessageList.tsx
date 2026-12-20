@@ -534,8 +534,8 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                     <div
                       className={`max-w-[75%] sm:max-w-[420px] rounded-2xl px-3.5 py-2 ${
                         isMine
-                          ? 'rounded-br-md bg-brand-600 text-white'
-                          : 'rounded-bl-md bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
+                          ? 'rounded-br-md bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-white shadow-md shadow-orange-500/15'
+                          : 'rounded-bl-md border border-white/[0.08] bg-[#141417] text-zinc-100'
                       }`}
                     >
                       {!isMine && (

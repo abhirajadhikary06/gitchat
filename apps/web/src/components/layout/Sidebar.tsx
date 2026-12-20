@@ -22,17 +22,21 @@ export function Sidebar() {
   const [tab, setTab] = useState<Tab>('conversations');
 
   return (
-    <aside className="flex w-80 flex-col border-r border-white/10 bg-[#0c0c10] text-slate-100">
-      {/* Logo + user */}
-      <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
+    <aside className="flex w-80 flex-col border-r border-white/[0.08] bg-[#0a0a0d] text-white">
+      {/* Logo + logout */}
+      <div className="flex h-14 items-center justify-between border-b border-white/[0.08] px-4">
         <div className="flex items-center gap-2.5">
-          <img src="/favicon.svg" alt="gitchat" className="h-8 w-8 rounded-lg shadow-md shadow-orange-500/20" />
-          <span className="text-lg font-bold tracking-tight text-white">gitchat</span>
+          <img
+            src="/logo.png"
+            alt="gitchat"
+            className="h-8 w-8 rounded-[9px] shadow-md shadow-orange-500/25"
+          />
+          <span className="text-[17px] font-bold tracking-tight text-white">gitchat</span>
         </div>
         {user && (
           <button
             onClick={() => logout()}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+            className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/[0.06] hover:text-white"
             title="Logout"
           >
             <LogOut className="h-4 w-4" />
@@ -41,7 +45,7 @@ export function Sidebar() {
       </div>
 
       {/* Nav tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div className="flex border-b border-white/[0.08] px-2 pt-2">
         {(
           [
             { id: 'conversations' as Tab, icon: MessageSquare, label: 'Chats' },
@@ -53,10 +57,10 @@ export function Sidebar() {
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition ${
+            className={`flex flex-1 flex-col items-center gap-1 border-b-2 pb-2 pt-1 text-[10px] font-semibold transition ${
               tab === id
-                ? 'border-b-2 border-brand-600 text-brand-600'
-                : 'text-slate-400 hover:text-slate-600'
+                ? 'border-[#F97316] text-[#FB923C]'
+                : 'border-transparent text-zinc-500 hover:text-zinc-200'
             }`}
           >
             <Icon className="h-4 w-4" />
@@ -70,15 +74,21 @@ export function Sidebar() {
         {tab === 'conversations' && <ConversationList />}
         {tab === 'discover' && <DiscoveryPanel />}
         {tab === 'notifications' && (
-          <div className="p-6 text-center text-sm text-slate-400">
-            Notifications will appear here
+          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#141417]">
+              <Bell className="h-5 w-5 text-zinc-500" />
+            </div>
+            <p className="text-sm font-medium text-zinc-300">All caught up</p>
+            <p className="mt-1 text-xs text-zinc-500">Notifications will appear here</p>
           </div>
         )}
         {tab === 'settings' && (
           <div className="space-y-4 p-4">
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase text-slate-400">Theme</p>
-              <div className="flex gap-1">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-3.5">
+              <p className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                Theme
+              </p>
+              <div className="flex gap-1.5">
                 {(
                   [
                     { id: 'light' as const, icon: Sun },
@@ -89,10 +99,10 @@ export function Sidebar() {
                   <button
                     key={id}
                     onClick={() => setTheme(id)}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium capitalize transition ${
                       theme === id
-                        ? 'bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-300'
-                        : 'bg-slate-50 text-slate-500 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700'
+                        ? 'bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-white shadow-md shadow-orange-500/20'
+                        : 'bg-black/40 text-zinc-400 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -102,12 +112,17 @@ export function Sidebar() {
               </div>
             </div>
             {user && (
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase text-slate-400">Account</p>
-                <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
-                  <p className="text-sm font-medium">{user.displayName}</p>
-                  <p className="text-xs text-slate-400">{user.email}</p>
-                </div>
+              <div className="rounded-2xl border border-white/[0.08] bg-[#141417] p-3.5">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                  Account
+                </p>
+                <p className="text-sm font-semibold text-white">{user.displayName}</p>
+                {user.email && <p className="mt-0.5 text-xs text-zinc-400">{user.email}</p>}
+                {user.identities?.[0] && (
+                  <p className="mt-1.5 inline-flex items-center rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 font-mono text-[10px] text-[#FB923C]">
+                    @{user.identities[0].username}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -116,16 +131,17 @@ export function Sidebar() {
 
       {/* User footer */}
       {user && (
-        <div className="flex items-center gap-3 border-t border-slate-200 p-3 dark:border-slate-800">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700 dark:bg-brand-900 dark:text-brand-300">
+        <div className="flex items-center gap-3 border-t border-white/[0.08] bg-[#0d0d11] p-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-xs font-bold text-white shadow-md shadow-orange-500/20">
             {user.displayName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user.displayName}</p>
-            <p className="truncate text-xs text-slate-400">
+            <p className="truncate text-sm font-semibold text-white">{user.displayName}</p>
+            <p className="truncate text-xs text-zinc-500">
               {user.identities?.[0] ? `@${user.identities[0].username}` : 'Online'}
             </p>
           </div>
+          <span className="h-2 w-2 rounded-full bg-emerald-400" title="Online" />
         </div>
       )}
     </aside>

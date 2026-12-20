@@ -157,7 +157,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex items-end gap-2 border-t border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+      className="flex items-end gap-2 border-t border-white/[0.08] bg-[#0a0a0d] p-3"
     >
       <div className="flex gap-0.5">
         {/* Any file (Paperclip) — max 9 MB, any type */}
@@ -165,7 +165,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
           type="button"
           onClick={() => anyFileRef.current?.click()}
           disabled={uploading}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C] disabled:opacity-40"
           title="Attach any file (max 9 MB)"
         >
           <Paperclip className="h-4.5 w-4.5" />
@@ -175,7 +175,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C] disabled:opacity-40"
           title="Attach image / file"
         >
           <Image className="h-4.5 w-4.5" />
@@ -185,7 +185,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
           type="button"
           onClick={() => videoFileRef.current?.click()}
           disabled={uploading}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C] disabled:opacity-40"
           title="Attach video"
         >
           <Film className="h-4.5 w-4.5" />
@@ -195,7 +195,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
           type="button"
           onClick={() => audioFileRef.current?.click()}
           disabled={uploading}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C] disabled:opacity-40"
           title="Attach audio file"
         >
           <Music className="h-4.5 w-4.5" />
@@ -221,7 +221,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         <button
           type="button"
           onClick={shareLocation}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C]"
           title="Share location"
         >
           <MapPin className="h-4.5 w-4.5" />
@@ -265,13 +265,13 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         placeholder={uploading ? 'Uploading…' : recording ? 'Recording… release to send' : 'Type a message…'}
         rows={1}
         disabled={uploading || recording}
-        className="max-h-32 min-h-[40px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800"
+        className="max-h-32 min-h-[40px] flex-1 resize-none rounded-2xl border border-white/10 bg-[#141417] px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316] disabled:opacity-60"
       />
 
       <button
         type="submit"
         disabled={!text.trim() || uploading}
-        className="rounded-xl bg-brand-600 p-2.5 text-white transition hover:bg-brand-700 disabled:opacity-40"
+        className="rounded-2xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] p-2.5 text-white shadow-lg shadow-orange-500/20 transition hover:brightness-110 disabled:opacity-40"
       >
         <Send className="h-5 w-5" />
       </button>
