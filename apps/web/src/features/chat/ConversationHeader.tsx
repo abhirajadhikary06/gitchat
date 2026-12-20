@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Phone, Video, MoreVertical } from 'lucide-react';
+import { Phone, Video, MoreVertical, PhoneOff } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
@@ -15,6 +15,15 @@ export function ConversationHeader({ conversation }: Props) {
   const setActiveConversation = useChatStore((s) => s.setActiveConversation);
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeCall, setActiveCall] = useState<{ id: string; video: boolean } | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
 
   if (!conversation) {
     return (
@@ -41,7 +50,13 @@ export function ConversationHeader({ conversation }: Props) {
 
   const startCall = async (video = false) => {
     try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video });
+      streamRef.current = stream;
       const call = (await api.initiateCall(conversation.id)) as { id: string };
+      setActiveCall({ id: call?.id || 'local', video });
+      setTimeout(() => {
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      }, 50);
       getSocket().emit(ClientEvents.CALL_SIGNAL, {
         conversationId: conversation.id,
         callId: call?.id,
@@ -51,6 +66,15 @@ export function ConversationHeader({ conversation }: Props) {
     } catch (err) {
       console.error('Call failed', err);
     }
+  };
+
+  const endCall = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (activeCall?.id && activeCall.id !== 'local') {
+      api.endCall(activeCall.id).catch(() => {});
+    }
+    setActiveCall(null);
   };
 
   const handleClearChat = () => {
@@ -130,10 +154,27 @@ export function ConversationHeader({ conversation }: Props) {
             </div>
           )}
         </div>
-        <button className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">
-          <MoreVertical className="h-5 w-5" />
-        </button>
       </div>
+      {activeCall && (
+        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3 text-white shadow-2xl">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs font-medium">
+              {activeCall.video ? 'Video' : 'Voice'} call with {title}
+            </span>
+            <button
+              type="button"
+              onClick={endCall}
+              className="rounded-full bg-red-600 p-1.5 text-white hover:bg-red-700"
+              title="End call"
+            >
+              <PhoneOff className="h-4 w-4" />
+            </button>
+          </div>
+          {activeCall.video && (
+            <video ref={videoRef} autoPlay muted playsInline className="h-36 w-56 rounded-lg bg-black object-cover" />
+          )}
+        </div>
+      )}
     </div>
   );
 }

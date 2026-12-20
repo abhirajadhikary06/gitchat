@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, FileText, CheckCheck, Trash2 } from 'lucide-react';
+import { Loader2, FileText, CheckCheck, Trash2, Forward, GitPullRequest, CircleDot, GitBranch } from 'lucide-react';
 import { api } from '@/services/api';
 import { getSocket, ClientEvents } from '@/services/socket';
 
@@ -42,6 +42,25 @@ function formatDate(iso: string) {
 export function MessageList({ messages, currentUserId, conversationId }: Props) {
   const queryClient = useQueryClient();
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
+  const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
+  const conversations = (queryClient.getQueryData(['conversations']) as any[]) || [];
+
+  const handleForwardTo = (targetConvId: string) => {
+    if (!forwardMsg) return;
+    getSocket().emit(ClientEvents.MESSAGE_SEND, {
+      conversationId: targetConvId,
+      content: forwardMsg.content || '',
+      type: forwardMsg.type || 'text',
+      idempotencyKey: crypto.randomUUID(),
+      attachments: forwardMsg.attachments?.map((a: any) => ({
+        storageKey: a.storageKey,
+        fileName: a.fileName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+      })),
+    });
+    setForwardMsg(null);
+  };
 
   const handleDeleteForMe = (messageId: string) => {
     if (conversationId) {
@@ -100,33 +119,45 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                   key={msg.id}
                   className={`group relative flex items-center gap-1.5 ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
-                  {isMine && !msg.pending && (
-                    <div className="relative">
+                  {!msg.pending && (
+                    <div className="relative flex items-center gap-0.5">
                       <button
                         type="button"
-                        onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
-                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
-                        title="Delete message"
+                        onClick={() => setForwardMsg(msg)}
+                        className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-brand-600 group-hover:opacity-100 dark:hover:bg-slate-800"
+                        title="Forward message"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Forward className="h-3.5 w-3.5" />
                       </button>
-                      {menuMsgId === msg.id && (
-                        <div className="absolute right-0 top-6 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                      {isMine && (
+                        <>
                           <button
                             type="button"
-                            onClick={() => handleDeleteForMe(msg.id)}
-                            className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                            onClick={() => setMenuMsgId(menuMsgId === msg.id ? null : msg.id)}
+                            className="rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-slate-100 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-slate-800"
+                            title="Delete message"
                           >
-                            Delete for me
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteForEveryone(msg.id)}
-                            className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            Delete for everyone
-                          </button>
-                        </div>
+                          {menuMsgId === msg.id && (
+                            <div className="absolute right-0 top-6 z-20 w-40 rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteForMe(msg.id)}
+                                className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                Delete for me
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteForEveryone(msg.id)}
+                                className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              >
+                                Delete for everyone
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -145,7 +176,10 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                     {msg.type === 'location' && msg.content ? (
                       <LocationBubble content={msg.content} isMine={isMine} />
                     ) : (
-                      <p className="whitespace-pre-wrap break-words text-sm">{msg.content}</p>
+                      <>
+                        <p className="whitespace-pre-wrap break-words text-sm">{msg.content}</p>
+                        {msg.content && <GitHubLinkCard content={msg.content} isMine={isMine} />}
+                      </>
                     )}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="mt-1.5 space-y-1.5">
@@ -199,6 +233,32 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
           </div>
         </div>
       ))}
+      {forwardMsg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-slate-900">
+            <h3 className="mb-3 text-sm font-semibold">Forward message to…</h3>
+            <div className="max-h-60 space-y-1 overflow-y-auto">
+              {conversations.map((c: any) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => handleForwardTo(c.id)}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  {c.name || c.members?.map((m: any) => m.user?.displayName).filter(Boolean).join(', ') || 'Conversation'}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setForwardMsg(null)}
+              className="mt-3 w-full rounded-lg border border-slate-200 py-1.5 text-xs dark:border-slate-700"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -269,6 +329,36 @@ function AttachmentPreview({ attachment, isMine }: { attachment: any; isMine: bo
     >
       <FileText className="h-4 w-4 shrink-0" />
       <span className="truncate">{attachment.fileName}</span>
+    </a>
+  );
+}
+
+function GitHubLinkCard({ content, isMine }: { content: string; isMine: boolean }) {
+  const match = content.match(
+    /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:\/(issues|pull)\/(\d+))?/,
+  );
+  if (!match) return null;
+
+  const [url, owner, repo, kind, num] = match;
+  const Icon = kind === 'pull' ? GitPullRequest : kind === 'issues' ? CircleDot : GitBranch;
+  const label = kind === 'pull' ? `PR #${num}` : kind === 'issues' ? `Issue #${num}` : 'Repository';
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`mt-1.5 flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs transition ${
+        isMine
+          ? 'border-brand-400/40 bg-brand-700/50 text-white hover:bg-brand-700/70'
+          : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+      }`}
+    >
+      <Icon className="h-4 w-4 shrink-0 text-emerald-400" />
+      <div className="min-w-0">
+        <div className="font-semibold">{owner}/{repo}</div>
+        <div className="opacity-80">{label}</div>
+      </div>
     </a>
   );
 }
