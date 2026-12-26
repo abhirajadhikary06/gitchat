@@ -7,12 +7,14 @@ import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
 import { MessageList } from './MessageList';
 import { MessageComposer } from './MessageComposer';
 import { ConversationHeader } from './ConversationHeader';
+import type { CallConversation } from '@/services/callManager';
 
 interface Props {
   conversationId: string;
+  onStartCall: (conversation: CallConversation, video: boolean) => void;
 }
 
-export function ChatView({ conversationId }: Props) {
+export function ChatView({ conversationId, onStartCall }: Props) {
   const user = useAuthStore((s) => s.user);
   const { messages, setMessages, appendMessage, setTyping, updateMessage } = useChatStore();
   const queryClient = useQueryClient();
@@ -136,7 +138,10 @@ export function ChatView({ conversationId }: Props) {
         },
         (ack: any) => {
           if (ack?.message) {
-            updateMessage(conversationId, idempotencyKey, { ...ack.message, pending: false } as any);
+            updateMessage(conversationId, idempotencyKey, {
+              ...ack.message,
+              pending: false,
+            } as any);
           } else {
             updateMessage(conversationId, idempotencyKey, { pending: false } as any);
           }
@@ -156,14 +161,18 @@ export function ChatView({ conversationId }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <ConversationHeader conversation={conversation} />
+      <ConversationHeader conversation={conversation} onStartCall={onStartCall} />
       <div className="bg-gitchat-doodle flex-1 overflow-y-auto px-4 py-4">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             Loading messages…
           </div>
         ) : (
-          <MessageList messages={messages[conversationId] || []} currentUserId={user?.id} conversationId={conversationId} />
+          <MessageList
+            messages={messages[conversationId] || []}
+            currentUserId={user?.id}
+            conversationId={conversationId}
+          />
         )}
         <div ref={bottomRef} />
       </div>
@@ -172,10 +181,7 @@ export function ChatView({ conversationId }: Props) {
           {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…
         </div>
       )}
-      <MessageComposer
-        conversationId={conversationId}
-        onSend={handleSend}
-      />
+      <MessageComposer conversationId={conversationId} onSend={handleSend} />
     </div>
   );
 }

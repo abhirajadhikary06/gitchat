@@ -284,14 +284,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage(ClientEvents.CALL_SIGNAL)
   async onCallSignal(
     @ConnectedSocket() client: Socket,
-    @MessageBody() body: { targetUserId?: string; conversationId?: string; callId?: string; signal?: unknown; type?: string; video?: boolean },
+    @MessageBody()
+    body: {
+      targetUserId?: string;
+      conversationId?: string;
+      callId?: string;
+      signal?: unknown;
+      sdp?: unknown;
+      type?: string;
+      video?: boolean;
+    },
   ) {
     const userId = this.socketUsers.get(client.id);
     if (!userId) return;
 
-    // New-style: caller sends { conversationId, callId, type: 'offer', video }
-    // Notify all OTHER members of the conversation with CALL_INCOMING
-    if (body.type === 'offer' && body.conversationId) {
+    // Ring requests contain metadata only. A flat or nested SDP offer must
+    // continue to the targeted WebRTC relay instead of being consumed here.
+    if (body.type === 'offer' && body.conversationId && !body.signal && !body.sdp) {
       const otherUserIds = await this.conversationsService.getOtherMemberIds(body.conversationId, userId);
       for (const targetId of otherUserIds) {
         this.server.to(`user:${targetId}`).emit(ServerEvents.CALL_INCOMING, {
