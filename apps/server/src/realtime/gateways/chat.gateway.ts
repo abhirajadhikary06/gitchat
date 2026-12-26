@@ -7,7 +7,7 @@ import {
   ConnectedSocket,
   MessageBody,
 } from '@nestjs/websockets';
-import { Logger } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { AuthService } from '../../modules/auth/auth.service';
 import { MessagesService } from '../../modules/messages/messages.service';
@@ -169,7 +169,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         // Delete from DB — if already deleted (REST path ran first), still broadcast
         try {
           await this.messagesService.deleteForEveryone(body.messageId, userId);
-        } catch {
+        } catch (err) {
+          if (!(err instanceof NotFoundException)) {
+            throw err;
+          }
           // NotFoundException means REST already deleted it — still broadcast
         }
         this.server.to(`conversation:${body.conversationId}`).emit(ServerEvents.MESSAGE_DELETED, {
