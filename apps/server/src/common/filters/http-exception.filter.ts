@@ -22,17 +22,21 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const body = exception.getResponse();
-      if (typeof body === 'string') {
-        message = body;
-      } else if (typeof body === 'object' && body !== null) {
-        const obj = body as Record<string, unknown>;
-        message = (obj.message as string | string[]) || message;
-        error = (obj.error as string) || error;
+      if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+        // Keep internal details in logs, never in the client response.
+        this.logger.error(exception.message, exception.stack);
+      } else {
+        const body = exception.getResponse();
+        if (typeof body === 'string') {
+          message = body;
+        } else if (typeof body === 'object' && body !== null) {
+          const obj = body as Record<string, unknown>;
+          message = (obj.message as string | string[]) || message;
+          error = (obj.error as string) || error;
+        }
       }
     } else if (exception instanceof Error) {
       this.logger.error(exception.message, exception.stack);
-      message = exception.message;
     }
 
     response.status(status).json({

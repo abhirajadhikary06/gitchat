@@ -27,11 +27,11 @@ export class HealthService {
     };
 
     const allUp = Object.values(services).every((s) => s.status === 'up');
-    const anyDown = Object.values(services).some((s) => s.status === 'down');
-
-    let status: HealthResponse['status'] = 'ok';
-    if (anyDown) status = 'degraded';
-    if (!allUp && anyDown && db.status === 'down') status = 'error';
+    const status: HealthResponse['status'] = allUp
+      ? 'ok'
+      : db.status === 'down'
+        ? 'error'
+        : 'degraded';
 
     return {
       status,

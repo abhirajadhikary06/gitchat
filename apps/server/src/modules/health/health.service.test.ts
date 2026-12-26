@@ -16,11 +16,7 @@ describe('HealthService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new HealthService(
-      mockPrisma as any,
-      mockRedis as any,
-      mockStorage as any,
-    );
+    service = new HealthService(mockPrisma as any, mockRedis as any, mockStorage as any);
   });
 
   it('returns ok when all services are up', async () => {
@@ -55,6 +51,19 @@ describe('HealthService', () => {
     const result = await service.check();
 
     expect(result.status).toBe('error');
+  });
+
+  it('returns degraded when a service is unknown', async () => {
+    mockPrisma.isHealthy.mockResolvedValue({ status: 'up', latencyMs: 5 });
+    mockRedis.isHealthy.mockResolvedValue({
+      status: 'unknown',
+      message: 'REDIS_URL not configured',
+    });
+    mockStorage.isHealthy.mockResolvedValue({ status: 'up' });
+
+    const result = await service.check();
+
+    expect(result.status).toBe('degraded');
   });
 
   it('live probe always returns ok', () => {
