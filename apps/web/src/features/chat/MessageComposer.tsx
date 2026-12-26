@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { Send, MapPin, Mic, Image, Film, Music, Paperclip, Smile } from 'lucide-react';
 import { getSocket, ClientEvents } from '@/services/socket';
 import { api } from '@/services/api';
@@ -14,6 +14,46 @@ interface Props {
   onSend: (content: string) => void;
 }
 
+interface VoiceRecording {
+  stream: MediaStream;
+  recorder: MediaRecorder;
+  chunks: Blob[];
+  uploadOnStop: boolean;
+  stopped: boolean;
+  streamStopped: boolean;
+}
+
+function stopStream(stream: MediaStream | null) {
+  stream?.getTracks().forEach((track) => {
+    try {
+      track.stop();
+    } catch {
+      // The track may already have ended.
+    }
+  });
+}
+
+function stopRecordingStream(recording: VoiceRecording) {
+  if (recording.streamStopped) return;
+  recording.streamStopped = true;
+  stopStream(recording.stream);
+}
+
+function stopVoiceRecording(recording: VoiceRecording, upload: boolean) {
+  recording.uploadOnStop = upload;
+  if (recording.stopped) return;
+  recording.stopped = true;
+  try {
+    if (recording.recorder.state !== 'inactive') {
+      recording.recorder.stop();
+    }
+  } catch {
+    // Always release the stream, even if the recorder cannot be stopped.
+  } finally {
+    stopRecordingStream(recording);
+  }
+}
+
 export function MessageComposer({ conversationId, onSend }: Props) {
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
@@ -24,8 +64,10 @@ export function MessageComposer({ conversationId, onSend }: Props) {
   const audioFileRef = useRef<HTMLInputElement>(null);
   const videoFileRef = useRef<HTMLInputElement>(null);
   const anyFileRef = useRef<HTMLInputElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingRef = useRef<VoiceRecording | null>(null);
+  const startRequestRef = useRef(0);
+  const startingRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const emitTyping = useCallback(
     (start: boolean) => {
@@ -131,35 +173,103 @@ export function MessageComposer({ conversationId, onSend }: Props) {
     e.target.value = '';
   };
 
-  const startRecording = async () => {
+  const stopRecording = useCallback((upload = true) => {
+    // Invalidate a pending getUserMedia request as well as an active recorder.
+    startRequestRef.current += 1;
+    startingRef.current = false;
+    const current = recordingRef.current;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (current) {
+        recordingRef.current = null;
+        stopVoiceRecording(current, upload);
+      }
+    } finally {
+      if (mountedRef.current) setRecording(false);
+    }
+  }, []);
+
+  const startRecording = async () => {
+    if (startingRef.current || recordingRef.current) return;
+
+    startingRef.current = true;
+    const requestId = ++startRequestRef.current;
+    let stream: MediaStream | null = null;
+    let session: VoiceRecording | null = null;
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      // The pointer may have left, or the component may have unmounted, while
+      // permission was being requested. Never leave that late stream running.
+      if (!mountedRef.current || requestId !== startRequestRef.current) {
+        stopStream(stream);
+        return;
+      }
+
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/ogg';
       const recorder = new MediaRecorder(stream, { mimeType });
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      const currentSession: VoiceRecording = {
+        stream,
+        recorder,
+        chunks: [],
+        uploadOnStop: true,
+        stopped: false,
+        streamStopped: false,
+      };
+      session = currentSession;
+      recordingRef.current = currentSession;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) currentSession.chunks.push(event.data);
       };
       recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        currentSession.stopped = true;
+        stopRecordingStream(currentSession);
+        if (recordingRef.current === currentSession) {
+          recordingRef.current = null;
+          if (mountedRef.current) setRecording(false);
+        }
+        if (!currentSession.uploadOnStop || !mountedRef.current) return;
+
+        const blob = new Blob(currentSession.chunks, { type: mimeType });
         const ext = mimeType.includes('webm') ? 'webm' : 'ogg';
         const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: mimeType });
         await uploadAndSend(file);
       };
       recorder.start();
-      mediaRecorderRef.current = recorder;
+
+      if (!mountedRef.current || requestId !== startRequestRef.current) {
+        if (recordingRef.current === currentSession) recordingRef.current = null;
+        stopVoiceRecording(currentSession, false);
+        return;
+      }
+
       setRecording(true);
     } catch (err) {
-      console.error('Mic access denied', err);
+      // getUserMedia can succeed before recorder construction or start fails.
+      // In either case, the acquired stream must still be released.
+      if (session) {
+        if (recordingRef.current === session) recordingRef.current = null;
+        stopVoiceRecording(session, false);
+      } else {
+        stopStream(stream);
+      }
+      if (mountedRef.current && requestId === startRequestRef.current) {
+        setRecording(false);
+        console.error('Mic access denied', err);
+      }
+    } finally {
+      if (requestId === startRequestRef.current) startingRef.current = false;
     }
   };
 
-  const stopRecording = () => {
-    mediaRecorderRef.current?.stop();
-    mediaRecorderRef.current = null;
-    setRecording(false);
-  };
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopRecording(false);
+    };
+  }, [stopRecording]);
 
   return (
     <form
@@ -211,9 +321,11 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         <button
           type="button"
           onMouseDown={startRecording}
-          onMouseUp={stopRecording}
+          onMouseUp={() => stopRecording()}
+          onMouseLeave={() => stopRecording(false)}
           onTouchStart={startRecording}
-          onTouchEnd={stopRecording}
+          onTouchEnd={() => stopRecording()}
+          onTouchCancel={() => stopRecording(false)}
           disabled={uploading}
           className={`rounded-lg p-2 transition disabled:opacity-40 ${
             recording
