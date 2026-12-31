@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/services/api';
 import { useChatStore } from '@/stores/chatStore';
@@ -19,6 +19,7 @@ export function ChatView({ conversationId, onStartCall }: Props) {
   const { messages, setMessages, appendMessage, setTyping, updateMessage } = useChatStore();
   const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [replyTo, setReplyTo] = useState<any | null>(null);
 
   const { data: conversation } = useQuery({
     queryKey: ['conversation', conversationId],
@@ -124,7 +125,12 @@ export function ChatView({ conversationId, onStartCall }: Props) {
         sender: { id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl },
         createdAt: new Date().toISOString(),
         pending: true,
+        replyTo: replyTo
+          ? { id: replyTo.id, content: replyTo.content, sender: replyTo.sender }
+          : undefined,
       };
+      const replyToId = replyTo?.id;
+      setReplyTo(null);
 
       appendMessage(conversationId, optimisticMsg as any);
 
@@ -135,6 +141,7 @@ export function ChatView({ conversationId, onStartCall }: Props) {
           content: trimmed,
           type: 'text',
           idempotencyKey,
+          ...(replyToId ? { replyToId } : {}),
         },
         (ack: any) => {
           if (ack?.message) {
@@ -172,6 +179,7 @@ export function ChatView({ conversationId, onStartCall }: Props) {
             messages={messages[conversationId] || []}
             currentUserId={user?.id}
             conversationId={conversationId}
+            onReply={setReplyTo}
           />
         )}
         <div ref={bottomRef} />
@@ -181,7 +189,12 @@ export function ChatView({ conversationId, onStartCall }: Props) {
           {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…
         </div>
       )}
-      <MessageComposer conversationId={conversationId} onSend={handleSend} />
+      <MessageComposer
+        conversationId={conversationId}
+        onSend={handleSend}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   Smile,
   Copy,
   Check,
+  Reply,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { getSocket, ClientEvents, ServerEvents } from '@/services/socket';
@@ -50,6 +51,7 @@ interface Props {
   messages: Message[];
   currentUserId?: string;
   conversationId?: string;
+  onReply?: (msg: Message) => void;
 }
 
 function formatTime(iso: string) {
@@ -253,6 +255,7 @@ function MessageActions({
   setMenuMsgId,
   setEmojiMsgId,
   onForward,
+  onReply,
   onDeleteForMe,
   onDeleteForEveryone,
 }: {
@@ -265,11 +268,22 @@ function MessageActions({
   setMenuMsgId: (id: string | null) => void;
   setEmojiMsgId: (id: string | null) => void;
   onForward: () => void;
+  onReply?: () => void;
   onDeleteForMe: () => void;
   onDeleteForEveryone: () => void;
 }) {
   return (
     <div className="relative flex shrink-0 items-center gap-0.5 self-center">
+      {onReply && (
+        <button
+          type="button"
+          onClick={onReply}
+          className="rounded p-1 text-zinc-400 opacity-70 transition-opacity hover:bg-white/[0.06] hover:text-[#FB923C] sm:opacity-0 sm:group-hover:opacity-100"
+          title="Reply"
+        >
+          <Reply className="h-3.5 w-3.5" />
+        </button>
+      )}
       <button
         type="button"
         onClick={onForward}
@@ -341,7 +355,7 @@ function MessageActions({
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function MessageList({ messages, currentUserId, conversationId }: Props) {
+export function MessageList({ messages, currentUserId, conversationId, onReply }: Props) {
   const queryClient = useQueryClient();
   const [menuMsgId, setMenuMsgId] = useState<string | null>(null);
   const [emojiMsgId, setEmojiMsgId] = useState<string | null>(null);
@@ -526,6 +540,7 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                       setMenuMsgId={setMenuMsgId}
                       setEmojiMsgId={setEmojiMsgId}
                       onForward={() => setForwardMsg(msg)}
+                      onReply={onReply ? () => onReply(msg) : undefined}
                       onDeleteForMe={() => handleDeleteForMe(msg.id)}
                       onDeleteForEveryone={() => handleDeleteForEveryone(msg.id)}
                     />
@@ -614,6 +629,7 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                       setMenuMsgId={setMenuMsgId}
                       setEmojiMsgId={setEmojiMsgId}
                       onForward={() => setForwardMsg(msg)}
+                      onReply={onReply ? () => onReply(msg) : undefined}
                       onDeleteForMe={() => handleDeleteForMe(msg.id)}
                       onDeleteForEveryone={() => handleDeleteForEveryone(msg.id)}
                     />

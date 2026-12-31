@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Send, MapPin, Mic, Image, Film, Music, Paperclip, Smile, Plus } from 'lucide-react';
+import { Send, MapPin, Mic, Image, Film, Music, Paperclip, Smile, Plus, X } from 'lucide-react';
 import { getSocket, ClientEvents } from '@/services/socket';
 import { api } from '@/services/api';
 
@@ -12,6 +12,8 @@ const QUICK_EMOJIS = [
 interface Props {
   conversationId: string;
   onSend: (content: string) => void;
+  replyTo?: { id: string; content: string | null; sender?: { displayName?: string } } | null;
+  onCancelReply?: () => void;
 }
 
 interface VoiceRecording {
@@ -54,7 +56,7 @@ function stopVoiceRecording(recording: VoiceRecording, upload: boolean) {
   }
 }
 
-export function MessageComposer({ conversationId, onSend }: Props) {
+export function MessageComposer({ conversationId, onSend, replyTo, onCancelReply }: Props) {
   const [text, setText] = useState('');
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -273,6 +275,25 @@ export function MessageComposer({ conversationId, onSend }: Props) {
   }, [stopRecording]);
 
   return (
+    <div className="border-t border-white/[0.08] bg-[#0a0a0d]">
+      {replyTo && (
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.03] px-3 py-2 text-xs">
+          <div className="min-w-0 flex-1 border-l-2 border-[#F97316] pl-2.5">
+            <p className="font-semibold text-[#FB923C]">
+              Replying to {replyTo.sender?.displayName || 'message'}
+            </p>
+            <p className="truncate text-zinc-400">{replyTo.content || 'Attachment'}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            className="rounded-lg p-1 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+            title="Cancel reply"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     <form
       onSubmit={handleSubmit}
       className="flex items-end gap-2 border-t border-white/[0.08] bg-[#0a0a0d] p-3"
@@ -441,5 +462,6 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         <Send className="h-5 w-5" />
       </button>
     </form>
+    </div>
   );
 }
