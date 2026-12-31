@@ -162,7 +162,7 @@ export function ChatView({ conversationId, onStartCall }: Props) {
   return (
     <div className="flex h-full flex-col">
       <ConversationHeader conversation={conversation} onStartCall={onStartCall} />
-      <div className="bg-gitchat-doodle flex-1 overflow-y-auto px-4 py-4">
+      <div className="bg-gitchat-doodle flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-4">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             Loading messages…

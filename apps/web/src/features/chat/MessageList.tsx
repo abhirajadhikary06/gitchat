@@ -532,9 +532,9 @@ export function MessageList({ messages, currentUserId, conversationId }: Props) 
                   )}
 
                   {/* Message bubble + reaction bar */}
-                  <div className="flex flex-col">
+                  <div className={`flex min-w-0 max-w-[82%] flex-col sm:max-w-[420px] ${isMine ? 'items-end' : 'items-start'}`}>
                     <div
-                      className={`max-w-[75%] sm:max-w-[420px] rounded-2xl px-3.5 py-2 ${
+                      className={`w-fit max-w-full overflow-hidden rounded-2xl px-3.5 py-2 ${
                         isMine
                           ? 'rounded-br-md border border-orange-500/25 bg-[#1f1b18] text-zinc-100'
                           : 'rounded-bl-md border border-white/[0.08] bg-[#141417] text-zinc-100'
