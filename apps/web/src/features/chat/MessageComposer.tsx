@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Send, MapPin, Mic, Image, Film, Music, Paperclip, Smile } from 'lucide-react';
+import { Send, MapPin, Mic, Image, Film, Music, Paperclip, Smile, Plus } from 'lucide-react';
 import { getSocket, ClientEvents } from '@/services/socket';
 import { api } from '@/services/api';
 
@@ -59,6 +59,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showTools, setShowTools] = useState(false);
   const typingTimeout = useRef<ReturnType<typeof setTimeout>>();
   const fileRef = useRef<HTMLInputElement>(null);
   const audioFileRef = useRef<HTMLInputElement>(null);
@@ -276,7 +277,23 @@ export function MessageComposer({ conversationId, onSend }: Props) {
       onSubmit={handleSubmit}
       className="flex items-end gap-2 border-t border-white/[0.08] bg-[#0a0a0d] p-3"
     >
-      <div className="flex gap-0.5">
+      <div className="relative flex gap-0.5">
+        {/* Mobile + toggle to keep textarea wide */}
+        <button
+          type="button"
+          onClick={() => setShowTools((v) => !v)}
+          className="rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.06] hover:text-[#FB923C] sm:hidden"
+          title="More tools"
+        >
+          <Plus className={`h-5 w-5 transition-transform ${showTools ? 'rotate-45 text-[#FB923C]' : ''}`} />
+        </button>
+        <div
+          className={`${
+            showTools
+              ? 'absolute bottom-12 left-0 z-30 flex items-center gap-1 rounded-2xl border border-white/10 bg-[#141417] p-1.5 shadow-2xl'
+              : 'hidden'
+          } sm:static sm:flex sm:gap-0.5 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none`}
+        >
         {/* Any file (Paperclip) — max 9 MB, any type */}
         <button
           type="button"
@@ -373,6 +390,7 @@ export function MessageComposer({ conversationId, onSend }: Props) {
         >
           <MapPin className="h-4.5 w-4.5" />
         </button>
+        </div>
 
         {/* Hidden file inputs */}
         <input
