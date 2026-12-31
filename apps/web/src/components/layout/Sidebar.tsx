@@ -22,7 +22,7 @@ export function Sidebar() {
   const [tab, setTab] = useState<Tab>('conversations');
 
   return (
-    <aside className="flex w-80 flex-col border-r border-white/[0.08] bg-[#0a0a0d] text-white">
+    <aside className="flex w-full flex-col border-r border-white/[0.08] bg-[#0a0a0d] text-white md:w-80">
       {/* Logo + logout */}
       <div className="flex h-14 items-center justify-between border-b border-white/[0.08] px-4">
         <div className="flex items-center gap-2.5">

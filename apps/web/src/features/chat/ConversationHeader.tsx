@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Phone, Video, MoreVertical } from 'lucide-react';
+import { Phone, Video, MoreVertical, ArrowLeft } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
@@ -69,7 +69,15 @@ export function ConversationHeader({ conversation, onStartCall }: Props) {
 
   return (
     <div className="flex h-14 items-center justify-between border-b border-white/[0.08] bg-[#0a0a0d]/95 px-4 backdrop-blur">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveConversation(null)}
+          className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/[0.06] hover:text-white md:hidden"
+          title="Back to chats"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-sm font-bold text-white shadow-md shadow-orange-500/20">
           {title.charAt(0).toUpperCase()}
         </div>

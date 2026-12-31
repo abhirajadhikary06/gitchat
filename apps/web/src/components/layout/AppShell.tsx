@@ -1,6 +1,9 @@
 import { Sidebar } from './Sidebar';
+import { useChatStore } from '@/stores/chatStore';
 
 export function AppShell({ children }: { children?: React.ReactNode }) {
+  const activeConversationId = useChatStore((s) => s.activeConversationId);
+
   return (
     <div className="relative flex h-full overflow-hidden bg-black text-white">
       {/* Subtle warm ambient corner glow */}
@@ -12,8 +15,18 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
         }}
       />
       <div className="relative z-10 flex h-full w-full overflow-hidden">
-        <Sidebar />
-        <main className="flex flex-1 flex-col overflow-hidden bg-[#050507]">
+        <div
+          className={`${
+            activeConversationId ? 'hidden md:flex' : 'flex w-full md:w-auto'
+          } h-full shrink-0`}
+        >
+          <Sidebar />
+        </div>
+        <main
+          className={`${
+            activeConversationId ? 'flex' : 'hidden md:flex'
+          } flex-1 flex-col overflow-hidden bg-[#050507]`}
+        >
           {children}
         </main>
       </div>
